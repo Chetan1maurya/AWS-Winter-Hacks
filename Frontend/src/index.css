@@ -1,0 +1,113 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Cormorant Garamond", Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  --color-cream: #FAF5EC;
+  --color-cream-dark: #F3EAD8;
+  --color-card: #FFFDF9;
+  --color-espresso: #2C1B12;
+  --color-cocoa: #5E4335;
+  --color-clay: #8C6F5F;
+  --color-terracotta: #C85328;
+  --color-terracotta-dark: #AD421B;
+  --color-terracotta-soft: #FBECE5;
+  --color-sage: #6B7F66;
+  --color-sage-dark: #4F614B;
+  --color-sage-soft: #EBF0E8;
+  --color-sand-border: #E6D9C5;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-cream);
+    color: var(--color-espresso);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-editorial {
+    font-family: var(--font-serif);
+    letter-spacing: -0.015em;
+  }
+}
+
+.shadow-warm {
+  box-shadow: 0 12px 32px -12px rgba(44, 27, 18, 0.09), 0 2px 8px -2px rgba(44, 27, 18, 0.04);
+}
+
+.shadow-warm-lg {
+  box-shadow: 0 22px 48px -16px rgba(44, 27, 18, 0.14), 0 4px 12px -2px rgba(44, 27, 18, 0.05);
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-toast-in {
+  animation: toastSlideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@theme {
+  --font-serif: "Cormorant Garamond", Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  --color-cream: #FAF5EC;
+  --color-cream-dark: #F3EAD8;
+  --color-card: #FFFDF9;
+  --color-espresso: #2C1B12;
+  --color-cocoa: #5E4335;
+  --color-clay: #8C6F5F;
+  --color-terracotta: #C85328;
+  --color-terracotta-dark: #AD421B;
+  --color-terracotta-soft: #FBECE5;
+  --color-sage: #6B7F66;
+  --color-sage-dark: #4F614B;
+  --color-sage-soft: #EBF0E8;
+  --color-sand-border: #E6D9C5;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-cream);
+    color: var(--color-espresso);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-editorial {
+    font-family: var(--font-serif);
+    letter-spacing: -0.015em;
+  }
+}
+
+.shadow-warm {
+  box-shadow: 0 12px 32px -12px rgba(44, 27, 18, 0.09), 0 2px 8px -2px rgba(44, 27, 18, 0.04);
+}
+
+.shadow-warm-lg {
+  box-shadow: 0 22px 48px -16px rgba(44, 27, 18, 0.14), 0 4px 12px -2px rgba(44, 27, 18, 0.05);
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-toast-in {
+  animation: toastSlideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
