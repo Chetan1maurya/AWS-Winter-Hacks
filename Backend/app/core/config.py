@@ -1,0 +1,79 @@
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Environment-driven application configuration."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = "Andaaz Se API"
+    app_version: str = "1.0.0"
+    app_env: Literal["development", "staging", "production", "test"] = "development"
+    log_level: str = "INFO"
+
+    # Authentication (HS256 JWT)
+    auth_jwt_secret: str = ""
+    auth_jwt_algorithm: str = "HS256"
+    auth_jwt_issuer: str = "andaaz-se"
+
+    # Storage / Repository
+    repository_backend: Literal["local", "dynamodb"] = "local"
+    local_storage_path: str = "./data/recipes.json"
+    dynamodb_table_name: str = "andaaz_se_recipes"
+    dynamodb_user_index_name: str = "user_id-created_at-index"
+
+    # AWS S3 & Transcribe & Bedrock
+    aws_region: str = "ap-south-1"
+    s3_bucket_name: str = "andaaz-se-recordings"
+    transcribe_output_bucket: str = ""
+    bedrock_model_id: str = ""
+    s3_presigned_url_expiry_seconds: int = Field(default=900, ge=60, le=3600)
+    multipart_threshold_bytes: int = Field(default=100 * 1024 * 1024, ge=5 * 1024 * 1024)
+    multipart_part_size_bytes: int = Field(default=10 * 1024 * 1024, ge=5 * 1024 * 1024)
+
+    # CloudWatch Logging
+    enable_cloudwatch_logging: bool = False
+    cloudwatch_log_group: str = "/andaaz-se/backend"
+    cloudwatch_log_stream: str = "api"
+
+    # Upload validation
+    max_upload_size_mb: int = Field(default=500, ge=1)
+    allowed_file_extensions: tuple[str, ...] = ("mp4", "mov", "mp3", "wav")
+    allowed_content_types: tuple[str, ...] = (
+        "video/mp4",
+        "video/quicktime",
+        "audio/mpeg",
+        "audio/mp3",
+        "audio/wav",
+        "audio/x-wav",
+        "audio/wave",
+    )
+
+    # CORS
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    @property
+    def max_upload_size_bytes(self) -> int:
+        return self.max_upload_size_mb * 1024 * 1024
+
+    @property
+    def effective_transcribe_output_bucket(self) -> str:
+        return self.transcribe_output_bucket.strip() or self.s3_bucket_name
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return cached Settings instance."""
+    return Settings()

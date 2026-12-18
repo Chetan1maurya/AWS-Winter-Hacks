@@ -1,0 +1,159 @@
+# Andaaz Se — AWS Setup & Deployment Guide
+
+This document describes the AWS resources, IAM permissions, environment variables, and verification steps required to run the **Andaaz Se** backend against a real AWS account.
+
+> **Important:** The backend never creates AWS resources automatically (except optional CloudWatch log streams if `ENABLE_CLOUDWATCH_LOGGING=true`) and never hardcodes Bedrock model IDs. Provision the resources below in your target `AWS_REGION` (default `ap-south-1`).
+
+---
+
+## 1. Required AWS Resources
+
+### A. Amazon S3 Buckets (Private)
+1. **Recordings Bucket** (`S3_BUCKET_NAME`, e.g., `andaaz-se-recordings`)
+   - **Block Public Access**: **All 4 settings ON** (bucket must remain strictly private).
+   - **Default Encryption**: SSE-S3 (`AES256`) or SSE-KMS.
+   - **CORS Policy** (required for browser presigned PUT uploads):
+     ```json
+     [
+       {
+         "AllowedHeaders": ["*"],
+         "AllowedMethods": ["PUT", "GET", "HEAD"],
+         "AllowedOrigins": ["http://localhost:5173"],
+         "ExposeHeaders": ["ETag"],
+         "MaxAgeSeconds": 3000
+       }
+     ]
+     ```
+2. **Transcribe Output Bucket** (`TRANSCRIBE_OUTPUT_BUCKET`, e.g., `andaaz-se-transcripts`)
+   - May be a separate private bucket or the same bucket as `S3_BUCKET_NAME`.
+   - **Block Public Access**: **All 4 settings ON**.
+
+### B. Amazon DynamoDB Table
+- **Table Name**: `DYNAMODB_TABLE_NAME` (e.g., `andaaz_se_recipes`)
+- **Primary Key**: `recipe_id` (String, Partition Key)
+- **Global Secondary Index (GSI)**: `user_id-created_at-index`
+  - Partition Key: `user_id` (String)
+  - Sort Key: `created_at` (String, ISO-8601 UTC)
+  - Projection: `ALL`
+- **Billing Mode**: `PAY_PER_REQUEST` (On-Demand)
+
+### C. Amazon Bedrock Model Access
+- Ensure your chosen multimodal (text + image) model is enabled in **Amazon Bedrock -> Model access** in your configured `AWS_REGION`.
+- Set `BEDROCK_MODEL_ID` in `.env` (for example, an active Claude or Nova vision-capable model ID available in your region).
+- On startup / first invocation, `BedrockService.verify_model_availability()` calls `bedrock:GetFoundationModel` to confirm the model is `ACTIVE` and supports `IMAGE` input.
+
+### D. Amazon CloudWatch Logs (Optional)
+- **Log Group**: `CLOUDWATCH_LOG_GROUP` (default `/andaaz-se/backend`)
+- **Log Stream**: `CLOUDWATCH_LOG_STREAM` (default `api`)
+- Enable by setting `ENABLE_CLOUDWATCH_LOGGING=true`.
+- Sensitive fields (`upload_url`, `download_url`, presigned signatures, `transcript_text`, credentials) are automatically redacted before emission.
+
+---
+
+## 2. Minimum IAM Permissions Policy
+
+Attach the following least-privilege IAM policy to your backend execution role (ECS Task Role / EC2 Instance Profile / Lambda Role / local IAM user):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "S3RecordingsAndArtifacts",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:HeadObject",
+        "s3:AbortMultipartUpload",
+        "s3:ListMultipartUploadParts"
+      ],
+      "Resource": [
+        "arn:aws:s3:::andaaz-se-recordings/*",
+        "arn:aws:s3:::andaaz-se-transcripts/*"
+      ]
+    },
+    {
+      "Sid": "DynamoDBRecipes",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:PutItem",
+        "dynamodb:GetItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:Query",
+        "dynamodb:Scan"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:ap-south-1:*:table/andaaz_se_recipes",
+        "arn:aws:dynamodb:ap-south-1:*:table/andaaz_se_recipes/index/user_id-created_at-index"
+      ]
+    },
+    {
+      "Sid": "TranscribeJobs",
+      "Effect": "Allow",
+      "Action": [
+        "transcribe:StartTranscriptionJob",
+        "transcribe:GetTranscriptionJob",
+        "transcribe:ListTranscriptionJobs"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "BedrockConverseAndModelCheck",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock:GetFoundationModel",
+        "bedrock:InvokeModel",
+        "bedrock:InvokeModelWithResponseStream"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "CloudWatchLogging",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "arn:aws:logs:ap-south-1:*:log-group:/andaaz-se/backend:*"
+    }
+  ]
+}
+```
+
+---
+
+## 3. Environment Variables (`Backend/.env`)
+
+Copy `Backend/.env.example` to `Backend/.env` and set:
+
+| Variable | Description | Example |
+|---|---|---|
+| `AWS_REGION` | Target AWS region | `ap-south-1` |
+| `S3_BUCKET_NAME` | Private S3 bucket for recordings | `andaaz-se-recordings` |
+| `TRANSCRIBE_OUTPUT_BUCKET` | Private S3 bucket for Transcribe JSON | `andaaz-se-transcripts` |
+| `DYNAMODB_TABLE_NAME` | DynamoDB table name | `andaaz_se_recipes` |
+| `DYNAMODB_USER_INDEX_NAME` | GSI for user recipe queries | `user_id-created_at-index` |
+| `BEDROCK_MODEL_ID` | Image-capable Bedrock model ID | *(set per region)* |
+| `MAX_UPLOAD_SIZE_MB` | Maximum upload size in MB | `500` |
+| `AUTH_JWT_SECRET` | Strong secret for HS256 JWT tokens | *(random 256-bit secret)* |
+| `ENABLE_CLOUDWATCH_LOGGING` | Ship JSON logs to CloudWatch | `false` / `true` |
+
+---
+
+## 4. Running Tests
+
+### Isolated Unit Tests (Mocked AWS Clients)
+```bash
+cd Backend
+python -m pytest -v
+```
+
+### Real AWS Integration Tests
+Ensure AWS credentials (`AWS_PROFILE` or IAM role) and `.env` are configured, then run explicitly:
+```bash
+cd Backend
+RUN_AWS_INTEGRATION_TESTS=1 python -m pytest -v -m aws_integration
+```

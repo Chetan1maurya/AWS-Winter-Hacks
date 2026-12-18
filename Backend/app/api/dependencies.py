@@ -1,0 +1,78 @@
+from functools import lru_cache
+from typing import Optional
+
+from fastapi import Depends
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from app.core.auth import AuthenticatedUser, verify_access_token
+from app.core.config import Settings, get_settings
+from app.core.exceptions import AuthenticationError
+from app.repositories.base import RecipeRepository
+from app.repositories.dynamodb import DynamoDBRecipeRepository
+from app.repositories.local import LocalRecipeRepository
+from app.services.bedrock import BedrockService
+from app.services.recipe_service import RecipeService
+from app.services.storage import StorageService
+from app.services.transcribe import TranscribeService
+
+_bearer_scheme = HTTPBearer(auto_error=False)
+
+
+@lru_cache
+def _build_repository(
+    backend: str,
+    local_path: str,
+    table_name: str,
+    region: str,
+    user_index_name: str,
+) -> RecipeRepository:
+    if backend == "dynamodb":
+        return DynamoDBRecipeRepository(
+            table_name=table_name,
+            region_name=region,
+            user_index_name=user_index_name,
+        )
+    return LocalRecipeRepository(storage_path=local_path)
+
+
+def get_recipe_repository(settings: Settings = Depends(get_settings)) -> RecipeRepository:
+    return _build_repository(
+        settings.repository_backend,
+        settings.local_storage_path,
+        settings.dynamodb_table_name,
+        settings.aws_region,
+        settings.dynamodb_user_index_name,
+    )
+
+
+def get_recipe_service(
+    repository: RecipeRepository = Depends(get_recipe_repository),
+) -> RecipeService:
+    return RecipeService(repository=repository)
+
+
+def get_storage_service(settings: Settings = Depends(get_settings)) -> StorageService:
+    return StorageService(settings=settings)
+
+
+def get_transcribe_service(settings: Settings = Depends(get_settings)) -> TranscribeService:
+    return TranscribeService(settings=settings)
+
+
+def get_bedrock_service(settings: Settings = Depends(get_settings)) -> BedrockService:
+    return BedrockService(settings=settings)
+
+
+def get_current_user(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
+    settings: Settings = Depends(get_settings),
+) -> AuthenticatedUser:
+    """Verify the Bearer JWT token and return the authenticated user identity."""
+    if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials:
+        raise AuthenticationError("Missing or invalid Authorization Bearer token.")
+
+    return verify_access_token(
+        credentials.credentials,
+        settings.auth_jwt_secret,
+        expected_issuer=settings.auth_jwt_issuer,
+    )
