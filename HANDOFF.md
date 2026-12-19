@@ -1,37 +1,34 @@
 # HANDOFF.md
 
 ## Completed work
-- **Recipe Visibility & Ownership (Full-Stack)**: Added `visibility` (`public` | `private`, defaulting to `private`) separate from processing `status`. Owners can view, edit, delete, approve, and toggle visibility of their own recipes; other authenticated users can discover/view/review only `public` + `approved` recipes and receive HTTP 404 for inaccessible private recipes.
-- **Reviews & Ratings**: Added `ReviewRecord`, `ReviewRepository` (`LocalReviewRepository` + `DynamoDBReviewRepository` with uniqueness on `(recipe_id, user_id)`), `ReviewService` (preventing self-reviews, duplicate reviews, and cross-user/owner edits/deletes; sanitizing HTML comments; updating `average_rating` and `review_count`), and `/api/recipes/{recipe_id}/reviews` CRUD routes.
-- **S3 Playback & Safe Deletion**: Added short-lived presigned GET `playback_url` generation gated by visibility/ownership checks (`GET /api/recipes/{recipe_id}` and `GET /api/recipes/{recipe_id}/playback-url`) and S3-first cleanup in `DELETE /api/recipes/{recipe_id}`.
-- **Database Migration**: Created idempotent `Backend/app/migrations/migrate_visibility_and_reviews.py` to backfill `visibility='private'` and review aggregates on existing local/DynamoDB recipes without data loss.
-- **Frontend Updates**: Aligned `Frontend/src/services/api.js` with JWT Bearer auth, presigned S3 upload + `POST /api/recipes`, status polling, visibility toggle, approval, and reviews; added `ExplorePage.jsx` (`/explore`), visibility selector on `UploadPage.jsx`, visibility/delete controls on `LibraryPage.jsx`, and video player with timestamp-jump + transcript + reviews on `RecipePage.jsx`.
+- **Firebase Google-Only Authentication (Full-Stack)**:
+  - **Backend**: Added `firebase-admin` token verification (`verify_firebase_id_token`) enforcing `sign_in_provider == "google.com"`, wired directly into `get_current_user`, and added `GET /api/auth/me`. Removed legacy HS256 `AUTH_JWT_SECRET`/`AUTH_JWT_ISSUER` config.
+  - **Frontend**: Added Firebase Web SDK (`firebase.js`), `AuthProvider`/`useAuth`, `LoginPage.jsx` (`/login`, Google Sign-In only), `Navbar.jsx` Sign in with Google / Sign out UI, and automatic fresh ID token attachment in `api.js` Axios interceptor.
+- **Recipe Visibility, Reviews & S3 Playback**: Implemented `public`/`private` visibility, `ReviewService`/`ReviewRepository`, short-lived presigned S3 playback URLs, idempotent migration (`migrate_visibility_and_reviews.py`), `ExplorePage.jsx`, and video timestamp jumping on `RecipePage.jsx`.
+- **Layout & Mobile Polish**: Reduced horizontal outer spacing (`max-w-[1360px]`, `px-3 sm:px-5`), centered mobile headings/hero text, and removed `@vitejs/devtools` from `vite.config.js`.
 
 ## Key files
-- **Backend Models & Migrations**: `Backend/app/models/recipe.py`, `Backend/app/migrations/migrate_visibility_and_reviews.py`, `Backend/app/core/{config,exceptions}.py`
-- **Backend Repositories & Services**: `Backend/app/repositories/{base,local,dynamodb}.py`, `Backend/app/services/{recipe_service,review_service,storage}.py`
-- **Backend API**: `Backend/app/api/{dependencies,routes/recipes}.py`
-- **Backend Tests**: `Backend/tests/{conftest,test_auth_and_security,test_visibility_and_reviews}.py`
-- **Frontend**: `Frontend/src/App.jsx`, `Frontend/src/services/api.js`, `Frontend/src/components/{Navbar,RecipeCard}.jsx`, `Frontend/src/pages/{UploadPage,ProcessingPage,LibraryPage,ExplorePage,RecipePage}.jsx`
+- **Backend Auth**: `Backend/app/core/{firebase_auth,auth,config}.py`, `Backend/app/api/{dependencies,routes/auth}.py`, `Backend/.env.example`, `Backend/tests/test_firebase_auth.py`
+- **Frontend Auth**: `Frontend/src/services/{firebase,api}.js`, `Frontend/src/components/{AuthContext,useAuth,Navbar}.jsx`, `Frontend/src/pages/LoginPage.jsx`, `Frontend/src/App.jsx`, `Frontend/.env.example`
+- **Core App**: `Backend/app/models/recipe.py`, `Backend/app/services/{recipe_service,review_service,storage,transcribe,bedrock}.py`, `Backend/app/repositories/{base,local,dynamodb}.py`, `Backend/app/api/routes/recipes.py`
 
 ## Important decisions
-- **404 on inaccessible private recipes**: `GET /api/recipes/{id}`, `GET /api/recipes/{id}/playback-url`, and `GET /api/recipes/{id}/reviews` return HTTP 404 when a recipe is private/unapproved and the caller is not the owner, preventing UUID enumeration.
-- **Public discovery requires `visibility == 'public'` AND `status == 'approved'`**: Unapproved or in-progress recipes never appear in `/api/recipes/public`.
-- **Consistent S3 deletion**: `delete_recipe` deletes S3 objects before deleting reviews and recipe records so storage failures do not orphan S3 objects.
+- **Google Sign-In only**: Both Frontend (`GoogleAuthProvider` only) and Backend (`verify_firebase_id_token` checking `firebase.sign_in_provider == "google.com"`) reject non-Google sign-in methods.
+- **Ownership & 404 privacy**: `user_id` is derived strictly from the verified Firebase `uid`; inaccessible private/unapproved recipes return HTTP 404.
 
 ## Things that should not change
 - Never trust client-supplied `user_id`, `status`, `average_rating`, or `review_count`.
-- Never expose permanent public S3 URLs; keep buckets private and issue short-lived presigned GET URLs only after authorization.
-- Never hardcode Bedrock model IDs or AWS credentials, and never log presigned URLs or private transcripts.
+- Never expose permanent public S3 URLs; issue short-lived presigned GET URLs only after authorization.
+- Never hardcode Firebase credentials, AWS credentials, or Bedrock model IDs.
 
 ## Verification results
-- **Backend**: `python -m pytest -v` in `Backend/` passed **38 passed, 4 skipped** (4 real AWS integration tests skipped unless `RUN_AWS_INTEGRATION_TESTS=1`).
-- **Frontend**: `npm run lint` (`eslint .`) passed (0 errors, 0 warnings); `npm run build` (`vite build`) passed (`dist/assets/index-Bu0eU5t9.js`, `dist/assets/index-BcZx-WXC.css`).
+- **Backend**: `python -m pytest -v` in `Backend/` passed **42 passed, 4 skipped** (4 real AWS integration tests skipped unless `RUN_AWS_INTEGRATION_TESTS=1`).
+- **Frontend**: `npm run lint` (`eslint .`) passed (0 errors, 0 warnings); `npm run build` (`vite build`) passed (`dist/assets/index-CRmcHop5.js`, `dist/assets/index-CB9gyze6.css`).
 
 ## Unresolved issues
-- **Bedrock culinary prompt & async worker**: `POST /api/recipes` creates jobs in `uploaded` status; the background worker invoking `TranscribeService` -> keyframe extraction -> `BedrockService.converse` is not yet wired.
-- **Auth token issuance UI/endpoint**: Backend verifies HS256 JWTs and Frontend attaches `Authorization: Bearer <token>` from `localStorage`/`VITE_AUTH_TOKEN`, but a user-facing login/token issuance endpoint (or Cognito) is not yet implemented.
+- **Firebase credentials needed in `.env`**: User must populate `Frontend/.env` (`VITE_FIREBASE_*`) and `Backend/.env` (`FIREBASE_PROJECT_ID` + `FIREBASE_CREDENTIALS_PATH` or `FIREBASE_SERVICE_ACCOUNT_JSON`) from their Firebase Console project to sign in live.
+- **Bedrock culinary prompt & async worker**: `POST /api/recipes` creates jobs in `uploaded` status; the background worker invoking `TranscribeService`, keyframe extraction, and `BedrockService.converse` is not yet wired.
 - **Live AWS & Browser QA**: Real AWS integration tests and live browser E2E testing were not run in this environment.
 
 ## Next step
-Implement the background AI processing worker (wiring `TranscribeService`, video keyframe extraction, and `BedrockService.converse` prompt) and add an authentication login/token issuance flow so users can sign in directly from the Frontend.
+Populate Firebase credentials in `Frontend/.env` and `Backend/.env` (with Google Sign-In enabled in Firebase Console), then implement the background AI processing worker connecting `TranscribeService`, video keyframe extraction, and `BedrockService.converse`.

@@ -1,12 +1,10 @@
-import time
 from uuid import UUID
 
 from app.api.dependencies import get_storage_service
-from app.core.auth import create_access_token
-from app.models.recipe import RECIPE_NAME_MAX_LENGTH, RecipeStatus
+from app.models.recipe import RECIPE_NAME_MAX_LENGTH
 from app.services.recipe_service import RecipeService
 from app.services.storage import StorageService
-from tests.conftest import FakeS3Client, TEST_JWT_SECRET, auth_headers_for
+from tests.conftest import FakeS3Client, auth_headers_for
 
 
 def _create_recipe(client, headers, user_id="owner-1", recipe_name="Kheer"):
@@ -23,30 +21,37 @@ def _create_recipe(client, headers, user_id="owner-1", recipe_name="Kheer"):
 
 
 def test_requires_authentication_for_recipe_endpoints(client):
-    assert client.get("/api/recipes").status_code == 401
-    assert client.post("/api/recipes", json={}).status_code == 401
+    sample_id = "11111111-1111-1111-1111-111111111111"
+    review_id = "22222222-2222-2222-2222-222222222222"
+
+    assert client.get("/api/auth/me").status_code == 401
     assert client.post("/api/recipes/upload-url", json={}).status_code == 401
+    assert client.post("/api/recipes", json={}).status_code == 401
+    assert client.get("/api/recipes").status_code == 401
+    assert client.get("/api/recipes/public").status_code == 401
+    assert client.get(f"/api/recipes/{sample_id}").status_code == 401
+    assert client.get(f"/api/recipes/{sample_id}/status").status_code == 401
+    assert client.get(f"/api/recipes/{sample_id}/playback-url").status_code == 401
+    assert client.put(f"/api/recipes/{sample_id}", json={}).status_code == 401
+    assert client.patch(f"/api/recipes/{sample_id}/visibility", json={"visibility": "public"}).status_code == 401
+    assert client.post(f"/api/recipes/{sample_id}/approve").status_code == 401
+    assert client.delete(f"/api/recipes/{sample_id}").status_code == 401
+    assert client.get(f"/api/recipes/{sample_id}/reviews").status_code == 401
+    assert client.post(f"/api/recipes/{sample_id}/reviews", json={"rating": 5, "comment": "hi"}).status_code == 401
+    assert client.put(f"/api/recipes/{sample_id}/reviews/{review_id}", json={"rating": 5}).status_code == 401
+    assert client.delete(f"/api/recipes/{sample_id}/reviews/{review_id}").status_code == 401
 
 
 def test_rejects_expired_and_tampered_tokens(client):
-    expired_token = create_access_token(
-        user_id="owner-1",
-        secret=TEST_JWT_SECRET,
-        expires_in_seconds=-10,
-    )
     res_exp = client.get(
         "/api/recipes",
-        headers={"Authorization": f"Bearer {expired_token}"},
+        headers={"Authorization": "Bearer expired-token"},
     )
     assert res_exp.status_code == 401
 
-    bad_sig_token = create_access_token(
-        user_id="owner-1",
-        secret="wrong-secret-key",
-    )
     res_sig = client.get(
         "/api/recipes",
-        headers={"Authorization": f"Bearer {bad_sig_token}"},
+        headers={"Authorization": "Bearer invalid-tampered-token"},
     )
     assert res_sig.status_code == 401
 

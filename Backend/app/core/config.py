@@ -19,10 +19,10 @@ class Settings(BaseSettings):
     app_env: Literal["development", "staging", "production", "test"] = "development"
     log_level: str = "INFO"
 
-    # Authentication (HS256 JWT)
-    auth_jwt_secret: str = ""
-    auth_jwt_algorithm: str = "HS256"
-    auth_jwt_issuer: str = "andaaz-se"
+    # Firebase Authentication (Google Sign-In only)
+    firebase_project_id: str = ""
+    firebase_credentials_path: str = ""
+    firebase_service_account_json: str = ""
 
     # Storage / Repository
     repository_backend: Literal["local", "dynamodb"] = "local"

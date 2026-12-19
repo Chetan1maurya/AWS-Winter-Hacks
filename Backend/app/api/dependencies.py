@@ -4,9 +4,10 @@ from typing import Optional
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.core.auth import AuthenticatedUser, verify_access_token
+from app.core.auth import AuthenticatedUser
 from app.core.config import Settings, get_settings
 from app.core.exceptions import AuthenticationError
+from app.core.firebase_auth import verify_firebase_id_token
 from app.repositories.base import RecipeRepository, ReviewRepository
 from app.repositories.dynamodb import DynamoDBRecipeRepository, DynamoDBReviewRepository
 from app.repositories.local import LocalRecipeRepository, LocalReviewRepository
@@ -103,12 +104,8 @@ def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
     settings: Settings = Depends(get_settings),
 ) -> AuthenticatedUser:
-    """Verify the Bearer JWT token and return the authenticated user identity."""
+    """Verify the Bearer Firebase Google ID token and return the authenticated user."""
     if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials:
         raise AuthenticationError("Missing or invalid Authorization Bearer token.")
 
-    return verify_access_token(
-        credentials.credentials,
-        settings.auth_jwt_secret,
-        expected_issuer=settings.auth_jwt_issuer,
-    )
+    return verify_firebase_id_token(credentials.credentials, settings)

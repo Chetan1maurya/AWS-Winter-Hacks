@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from firebase_admin import auth as firebase_auth
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
@@ -16,13 +17,11 @@ from app.api.dependencies import (  # noqa: E402
     get_review_repository,
     get_storage_service,
 )
-from app.core.auth import create_access_token  # noqa: E402
+from app.core import firebase_auth as fb_auth_module  # noqa: E402
 from app.core.config import Settings, get_settings  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.repositories.local import LocalRecipeRepository, LocalReviewRepository  # noqa: E402
 from app.services.storage import StorageService  # noqa: E402
-
-TEST_JWT_SECRET = "test-secret-key-for-andaaz-se-unit-tests-256-bit"
 
 VALID_MP4_HEADER = b"\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2"
 VALID_MOV_HEADER = b"\x00\x00\x00\x14ftypqt  \x00\x00\x00\x00qt  "
@@ -119,8 +118,7 @@ class FakeS3Client:
 def test_settings(tmp_path: Path) -> Settings:
     return Settings(
         app_env="test",
-        auth_jwt_secret=TEST_JWT_SECRET,
-        auth_jwt_issuer="andaaz-se",
+        firebase_project_id="andaaz-se-test",
         repository_backend="local",
         local_storage_path=str(tmp_path / "recipes.json"),
         local_reviews_storage_path=str(tmp_path / "reviews.json"),
@@ -146,9 +144,8 @@ def fake_s3() -> FakeS3Client:
     return FakeS3Client()
 
 
-def auth_headers_for(user_id: str, secret: str = TEST_JWT_SECRET) -> dict[str, str]:
-    token = create_access_token(user_id=user_id, secret=secret, issuer="andaaz-se")
-    return {"Authorization": f"Bearer {token}"}
+def auth_headers_for(user_id: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer firebase-test-token:{user_id}"}
 
 
 @pytest.fixture()
@@ -158,11 +155,28 @@ def auth_headers() -> dict[str, str]:
 
 @pytest.fixture()
 def client(
+    monkeypatch,
     test_settings: Settings,
     repo: LocalRecipeRepository,
     review_repo: LocalReviewRepository,
     fake_s3: FakeS3Client,
 ) -> TestClient:
+    def _fake_verify_id_token(id_token: str, app=None, check_revoked: bool = False):
+        if id_token == "expired-token":
+            raise firebase_auth.ExpiredIdTokenError("Token expired", None)
+        if id_token.startswith("firebase-test-token:"):
+            uid = id_token.split(":", 1)[1]
+            return {
+                "uid": uid,
+                "email": f"{uid}@example.com",
+                "name": uid,
+                "firebase": {"sign_in_provider": "google.com"},
+            }
+        raise firebase_auth.InvalidIdTokenError("Invalid token")
+
+    monkeypatch.setattr(fb_auth_module, "_get_or_init_firebase_app", lambda _s: object())
+    monkeypatch.setattr(firebase_auth, "verify_id_token", _fake_verify_id_token)
+
     app = create_app()
     app.dependency_overrides[get_settings] = lambda: test_settings
     app.dependency_overrides[get_recipe_repository] = lambda: repo

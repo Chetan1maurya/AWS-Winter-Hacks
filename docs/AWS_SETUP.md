@@ -138,7 +138,8 @@ Copy `Backend/.env.example` to `Backend/.env` and set:
 | `DYNAMODB_USER_INDEX_NAME` | GSI for user recipe queries | `user_id-created_at-index` |
 | `BEDROCK_MODEL_ID` | Image-capable Bedrock model ID | *(set per region)* |
 | `MAX_UPLOAD_SIZE_MB` | Maximum upload size in MB | `500` |
-| `AUTH_JWT_SECRET` | Strong secret for HS256 JWT tokens | *(random 256-bit secret)* |
+| `FIREBASE_PROJECT_ID` | Firebase project ID for Google Sign-In verification | `your-firebase-project-id` |
+| `FIREBASE_CREDENTIALS_PATH` | Path to Firebase service account JSON | `./serviceAccountKey.json` |
 | `ENABLE_CLOUDWATCH_LOGGING` | Ship JSON logs to CloudWatch | `false` / `true` |
 
 ---
