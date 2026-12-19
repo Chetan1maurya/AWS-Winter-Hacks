@@ -1,41 +1,37 @@
 # HANDOFF.md
 
 ## Completed work
-- **Frontend (`Frontend/`)**: Built the React 19 + Vite + Tailwind CSS v4 consumer app with warm cream/burnt orange/deep brown/sage green editorial styling, responsive navigation, toast notifications, Axios client, clearly labeled Demo Mode data, and 5 routes (`/`, `/upload`, `/processing/:jobId`, `/recipes/:recipeId`, `/library`). Generated 4 editorial Indian food/kitchen images in `Frontend/public/images/`.
-- **Backend (`Backend/`)**: Built the FastAPI backend with 9 endpoints (`GET /health`, `POST /api/recipes/upload-url`, `POST /api/recipes`, `GET /api/recipes/{recipe_id}/status`, `GET /api/recipes/{recipe_id}`, `PUT /api/recipes/{recipe_id}`, `POST /api/recipes/{recipe_id}/approve`, `GET /api/recipes`, `DELETE /api/recipes/{recipe_id}`).
-- **Security & Validation**: Implemented HS256 JWT verification (`get_current_user`), per-recipe ownership checks on all read/status/list/update/approve/delete operations, controlled `review` -> `approved` workflow, `MAX_UPLOAD_SIZE_MB` + magic-byte content validation, and shared `validate_recipe_name` rules on create and update.
-- **AWS Boto3 Services**: Implemented `StorageService` (S3 presigned upload/download, private AES256 artifact upload, existence checks), `TranscribeService` (`hi-IN`, `en-IN`, `IdentifyLanguage`), `BedrockService` (Converse API with text/image inputs, region + image-modality verification, JSON parsing), `DynamoDBRecipeRepository`, and `CloudWatchLogsHandler` with sensitive-field redaction.
-- **Docs**: Created `docs/AWS_SETUP.md` and `Agent.md`.
+- **Recipe Visibility & Ownership (Full-Stack)**: Added `visibility` (`public` | `private`, defaulting to `private`) separate from processing `status`. Owners can view, edit, delete, approve, and toggle visibility of their own recipes; other authenticated users can discover/view/review only `public` + `approved` recipes and receive HTTP 404 for inaccessible private recipes.
+- **Reviews & Ratings**: Added `ReviewRecord`, `ReviewRepository` (`LocalReviewRepository` + `DynamoDBReviewRepository` with uniqueness on `(recipe_id, user_id)`), `ReviewService` (preventing self-reviews, duplicate reviews, and cross-user/owner edits/deletes; sanitizing HTML comments; updating `average_rating` and `review_count`), and `/api/recipes/{recipe_id}/reviews` CRUD routes.
+- **S3 Playback & Safe Deletion**: Added short-lived presigned GET `playback_url` generation gated by visibility/ownership checks (`GET /api/recipes/{recipe_id}` and `GET /api/recipes/{recipe_id}/playback-url`) and S3-first cleanup in `DELETE /api/recipes/{recipe_id}`.
+- **Database Migration**: Created idempotent `Backend/app/migrations/migrate_visibility_and_reviews.py` to backfill `visibility='private'` and review aggregates on existing local/DynamoDB recipes without data loss.
+- **Frontend Updates**: Aligned `Frontend/src/services/api.js` with JWT Bearer auth, presigned S3 upload + `POST /api/recipes`, status polling, visibility toggle, approval, and reviews; added `ExplorePage.jsx` (`/explore`), visibility selector on `UploadPage.jsx`, visibility/delete controls on `LibraryPage.jsx`, and video player with timestamp-jump + transcript + reviews on `RecipePage.jsx`.
 
 ## Key files
-- **Frontend**: `Frontend/src/App.jsx`, `Frontend/src/services/api.js`, `Frontend/src/data/demoRecipes.js`, `Frontend/src/pages/{HomePage,UploadPage,ProcessingPage,RecipePage,LibraryPage}.jsx`, `Frontend/src/components/{Navbar,Footer,RecipeCard,StateMessage,ToastContext,useToast}.*`
-- **Backend Core**: `Backend/app/main.py`, `Backend/app/core/{auth,config,exceptions,logging}.py`
-- **Backend Models & Data**: `Backend/app/models/recipe.py`, `Backend/app/repositories/{base,local,dynamodb}.py`
-- **Backend Services & API**: `Backend/app/services/{storage,transcribe,bedrock,recipe_service}.py`, `Backend/app/api/{dependencies,routes/health,routes/recipes}.py`
-- **Tests & Docs**: `Backend/tests/*.py`, `Backend/tests/integration/test_aws_integration.py`, `docs/AWS_SETUP.md`, `Agent.md`
+- **Backend Models & Migrations**: `Backend/app/models/recipe.py`, `Backend/app/migrations/migrate_visibility_and_reviews.py`, `Backend/app/core/{config,exceptions}.py`
+- **Backend Repositories & Services**: `Backend/app/repositories/{base,local,dynamodb}.py`, `Backend/app/services/{recipe_service,review_service,storage}.py`
+- **Backend API**: `Backend/app/api/{dependencies,routes/recipes}.py`
+- **Backend Tests**: `Backend/tests/{conftest,test_auth_and_security,test_visibility_and_reviews}.py`
+- **Frontend**: `Frontend/src/App.jsx`, `Frontend/src/services/api.js`, `Frontend/src/components/{Navbar,RecipeCard}.jsx`, `Frontend/src/pages/{UploadPage,ProcessingPage,LibraryPage,ExplorePage,RecipePage}.jsx`
 
 ## Important decisions
-- **Repository abstraction**: `RecipeRepository` decouples routes/services from persistence (`LocalRecipeRepository` for local dev/tests; `DynamoDBRecipeRepository` for AWS).
-- **HS256 JWT auth**: `get_current_user` derives `user_id` strictly from verified Bearer JWT `sub` claims; client-supplied `user_id` is not accepted.
-- **Status immutability on `PUT`**: `status` is excluded from `UpdateRecipeRequest`; only backend workflows and `POST /api/recipes/{recipe_id}/approve` (requiring `status == "review"`) change status.
-- **Strict env-based AWS config**: `BEDROCK_MODEL_ID`, `AWS_REGION`, `S3_BUCKET_NAME`, `TRANSCRIBE_OUTPUT_BUCKET`, `DYNAMODB_TABLE_NAME`, `MAX_UPLOAD_SIZE_MB`, and `AUTH_JWT_SECRET` are read from environment variables; never hardcoded.
+- **404 on inaccessible private recipes**: `GET /api/recipes/{id}`, `GET /api/recipes/{id}/playback-url`, and `GET /api/recipes/{id}/reviews` return HTTP 404 when a recipe is private/unapproved and the caller is not the owner, preventing UUID enumeration.
+- **Public discovery requires `visibility == 'public'` AND `status == 'approved'`**: Unapproved or in-progress recipes never appear in `/api/recipes/public`.
+- **Consistent S3 deletion**: `delete_recipe` deletes S3 objects before deleting reviews and recipe records so storage failures do not orphan S3 objects.
 
 ## Things that should not change
-- Never trust client-supplied `user_id` or `status`.
-- Never hardcode Bedrock model IDs or AWS credentials.
-- Never log credentials, presigned URLs, raw transcripts, or binary media.
-- Never simulate successful API responses or processing completion.
-- Keep sample recipes strictly confined to clearly labeled Demo Mode.
+- Never trust client-supplied `user_id`, `status`, `average_rating`, or `review_count`.
+- Never expose permanent public S3 URLs; keep buckets private and issue short-lived presigned GET URLs only after authorization.
+- Never hardcode Bedrock model IDs or AWS credentials, and never log presigned URLs or private transcripts.
 
 ## Verification results
-- **Frontend**: `npm run lint` (`eslint .`) passed (0 errors, 0 warnings); `npm run build` (`vite build`) passed.
-- **Backend**: `python -m pytest -v` in `Backend/` passed **33 passed, 4 skipped** (isolated unit/API/security tests passed with mocked AWS clients; the 4 real AWS integration tests in `Backend/tests/integration/test_aws_integration.py` were skipped because `RUN_AWS_INTEGRATION_TESTS=1` was not set).
+- **Backend**: `python -m pytest -v` in `Backend/` passed **38 passed, 4 skipped** (4 real AWS integration tests skipped unless `RUN_AWS_INTEGRATION_TESTS=1`).
+- **Frontend**: `npm run lint` (`eslint .`) passed (0 errors, 0 warnings); `npm run build` (`vite build`) passed (`dist/assets/index-Bu0eU5t9.js`, `dist/assets/index-BcZx-WXC.css`).
 
 ## Unresolved issues
-- **Bedrock prompt & async worker not wired**: `POST /api/recipes` creates the job in `uploaded` status, but the background pipeline invoking `TranscribeService`, video keyframe extraction, and `BedrockService.converse` with the culinary extraction prompt is not yet implemented.
-- **Frontend ↔ Backend mismatch**: `Frontend/src/services/api.js` currently targets `/api/recipes/upload` and `/api/jobs/:jobId` without `Authorization: Bearer <token>`, `file_header_base64`, or the S3 presigned URL upload flow (`/api/recipes/upload-url` + S3 PUT + `POST /api/recipes`).
-- **No auth token issuance endpoint**: Backend verifies HS256 JWTs, but no login/token endpoint or Cognito integration exists yet for browser clients.
-- **Unverified against live AWS & live browser**: Real AWS integration tests have not been executed against an AWS account, and live browser QA could not run because Chrome remote debugging was unavailable.
+- **Bedrock culinary prompt & async worker**: `POST /api/recipes` creates jobs in `uploaded` status; the background worker invoking `TranscribeService` -> keyframe extraction -> `BedrockService.converse` is not yet wired.
+- **Auth token issuance UI/endpoint**: Backend verifies HS256 JWTs and Frontend attaches `Authorization: Bearer <token>` from `localStorage`/`VITE_AUTH_TOKEN`, but a user-facing login/token issuance endpoint (or Cognito) is not yet implemented.
+- **Live AWS & Browser QA**: Real AWS integration tests and live browser E2E testing were not run in this environment.
 
 ## Next step
-Implement the Bedrock culinary extraction prompt and background processing pipeline triggered by `POST /api/recipes` (linking `TranscribeService`, keyframe extraction, `BedrockService.converse`, and `RecipeService.advance_status`), then add a token issuance endpoint and align `Frontend/src/services/api.js` to use JWT auth and the presigned S3 upload + status polling endpoints.
+Implement the background AI processing worker (wiring `TranscribeService`, video keyframe extraction, and `BedrockService.converse` prompt) and add an authentication login/token issuance flow so users can sign in directly from the Frontend.

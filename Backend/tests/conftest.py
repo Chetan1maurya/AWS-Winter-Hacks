@@ -11,11 +11,15 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from app.api.dependencies import get_recipe_repository, get_storage_service  # noqa: E402
+from app.api.dependencies import (  # noqa: E402
+    get_recipe_repository,
+    get_review_repository,
+    get_storage_service,
+)
 from app.core.auth import create_access_token  # noqa: E402
 from app.core.config import Settings, get_settings  # noqa: E402
 from app.main import create_app  # noqa: E402
-from app.repositories.local import LocalRecipeRepository  # noqa: E402
+from app.repositories.local import LocalRecipeRepository, LocalReviewRepository  # noqa: E402
 from app.services.storage import StorageService  # noqa: E402
 
 TEST_JWT_SECRET = "test-secret-key-for-andaaz-se-unit-tests-256-bit"
@@ -99,6 +103,17 @@ class FakeS3Client:
             )
         return {"Body": io.BytesIO(self.stored_bytes)}
 
+    def delete_object(self, Bucket: str, Key: str) -> dict[str, Any]:
+        if self.should_fail:
+            from botocore.exceptions import ClientError
+
+            raise ClientError(
+                {"Error": {"Code": "InternalError", "Message": "Simulated S3 delete failure"}},
+                "DeleteObject",
+            )
+        self.calls.append({"method": "delete_object", "params": {"Bucket": Bucket, "Key": Key}})
+        return {}
+
 
 @pytest.fixture()
 def test_settings(tmp_path: Path) -> Settings:
@@ -108,6 +123,7 @@ def test_settings(tmp_path: Path) -> Settings:
         auth_jwt_issuer="andaaz-se",
         repository_backend="local",
         local_storage_path=str(tmp_path / "recipes.json"),
+        local_reviews_storage_path=str(tmp_path / "reviews.json"),
         s3_bucket_name="andaaz-se-test-bucket",
         multipart_threshold_bytes=10 * 1024 * 1024,  # 10 MB for fast tests
         multipart_part_size_bytes=5 * 1024 * 1024,  # 5 MB parts
@@ -118,6 +134,11 @@ def test_settings(tmp_path: Path) -> Settings:
 @pytest.fixture()
 def repo(test_settings: Settings) -> LocalRecipeRepository:
     return LocalRecipeRepository(storage_path=test_settings.local_storage_path)
+
+
+@pytest.fixture()
+def review_repo(test_settings: Settings) -> LocalReviewRepository:
+    return LocalReviewRepository(storage_path=test_settings.local_reviews_storage_path)
 
 
 @pytest.fixture()
@@ -139,11 +160,13 @@ def auth_headers() -> dict[str, str]:
 def client(
     test_settings: Settings,
     repo: LocalRecipeRepository,
+    review_repo: LocalReviewRepository,
     fake_s3: FakeS3Client,
 ) -> TestClient:
     app = create_app()
     app.dependency_overrides[get_settings] = lambda: test_settings
     app.dependency_overrides[get_recipe_repository] = lambda: repo
+    app.dependency_overrides[get_review_repository] = lambda: review_repo
     app.dependency_overrides[get_storage_service] = lambda: StorageService(
         settings=test_settings,
         s3_client=fake_s3,

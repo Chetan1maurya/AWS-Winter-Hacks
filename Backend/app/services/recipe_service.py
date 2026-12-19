@@ -11,12 +11,15 @@ from app.core.exceptions import (
 from app.core.logging import get_logger
 from app.models.recipe import (
     CreateRecipeRequest,
+    RecipeDetailResponse,
     RecipeRecord,
     RecipeStatus,
     RecipeStatusResponse,
+    RecipeVisibility,
     UpdateRecipeRequest,
 )
-from app.repositories.base import RecipeRepository
+from app.repositories.base import RecipeRepository, ReviewRepository
+from app.services.storage import StorageService
 
 logger = get_logger(__name__)
 
@@ -42,10 +45,15 @@ ALLOWED_TRANSITIONS: dict[RecipeStatus, set[RecipeStatus]] = {
 
 
 class RecipeService:
-    """Orchestrates recipe lifecycle, ownership checks, status polling, and persistence."""
+    """Orchestrates recipe lifecycle, visibility, ownership checks, and persistence."""
 
-    def __init__(self, repository: RecipeRepository) -> None:
+    def __init__(
+        self,
+        repository: RecipeRepository,
+        review_repository: Optional[ReviewRepository] = None,
+    ) -> None:
         self._repository = repository
+        self._review_repository = review_repository
 
     def _get_owned_recipe(self, recipe_id: UUID, user_id: str) -> RecipeRecord:
         record = self._repository.get(recipe_id)
@@ -58,6 +66,30 @@ class RecipeService:
             )
             raise RecipeForbiddenError(str(recipe_id))
         return record
+
+    def get_accessible_recipe(self, recipe_id: UUID, *, viewer_user_id: str) -> RecipeRecord:
+        """
+        Return recipe if viewer is the owner OR if recipe is public and approved.
+        Returns 404 for inaccessible private/unapproved recipes to avoid leaking existence.
+        """
+        record = self._repository.get(recipe_id)
+        if not record:
+            raise RecipeNotFoundError(str(recipe_id))
+
+        if record.user_id == viewer_user_id:
+            return record
+
+        if (
+            str(record.visibility) == RecipeVisibility.PUBLIC.value
+            and str(record.status) == RecipeStatus.APPROVED.value
+        ):
+            return record
+
+        logger.warning(
+            "Blocked access to private or unpublished recipe",
+            extra={"recipe_id": str(recipe_id), "viewer_user_id": viewer_user_id},
+        )
+        raise RecipeNotFoundError(str(recipe_id))
 
     def create_recipe_job(
         self,
@@ -78,6 +110,7 @@ class RecipeService:
             recipe_name=payload.recipe_name,
             cook_name=payload.cook_name,
             language=payload.language,
+            visibility=payload.visibility,
             video_s3_key=payload.video_s3_key,
             transcript_s3_key=payload.transcript_s3_key,
             status=RecipeStatus.UPLOADED,
@@ -90,13 +123,46 @@ class RecipeService:
             extra={
                 "recipe_id": str(created.recipe_id),
                 "user_id": created.user_id,
-                "status": created.status,
+                "visibility": str(created.visibility),
+                "status": str(created.status),
             },
         )
         return created
 
     def get_recipe(self, recipe_id: UUID, *, user_id: str) -> RecipeRecord:
-        return self._get_owned_recipe(recipe_id, user_id)
+        return self.get_accessible_recipe(recipe_id, viewer_user_id=user_id)
+
+    def get_recipe_detail(
+        self,
+        recipe_id: UUID,
+        *,
+        user_id: str,
+        storage_service: Optional[StorageService] = None,
+    ) -> RecipeDetailResponse:
+        record = self.get_accessible_recipe(recipe_id, viewer_user_id=user_id)
+        playback_url: Optional[str] = None
+        if storage_service and record.video_s3_key:
+            try:
+                playback_url = storage_service.generate_download_url(record.video_s3_key)
+            except Exception:
+                # Non-fatal if playback URL cannot be signed in local/offline tests
+                playback_url = None
+
+        return RecipeDetailResponse(
+            **record.model_dump(),
+            playback_url=playback_url,
+            is_owner=(record.user_id == user_id),
+        )
+
+    def get_playback_url(
+        self,
+        recipe_id: UUID,
+        *,
+        user_id: str,
+        storage_service: StorageService,
+    ) -> str:
+        record = self.get_accessible_recipe(recipe_id, viewer_user_id=user_id)
+        return storage_service.generate_download_url(record.video_s3_key)
 
     def get_recipe_status(self, recipe_id: UUID, *, user_id: str) -> RecipeStatusResponse:
         record = self._get_owned_recipe(recipe_id, user_id)
@@ -121,7 +187,7 @@ class RecipeService:
         *,
         error_message: Optional[str] = None,
     ) -> RecipeRecord:
-        """Backend-only workflow transition."""
+        """Backend-only workflow transition (preserves ownership and visibility)."""
         record = self._repository.get(recipe_id)
         if not record:
             raise RecipeNotFoundError(str(recipe_id))
@@ -219,16 +285,58 @@ class RecipeService:
         if current != RecipeStatus.REVIEW:
             raise InvalidStatusTransitionError(current.value, RecipeStatus.APPROVED.value)
 
+        now = datetime.now(timezone.utc)
+        published_at = existing.published_at
+        if str(existing.visibility) == RecipeVisibility.PUBLIC.value and published_at is None:
+            published_at = now
+
         updated = existing.model_copy(
             update={
                 "status": RecipeStatus.APPROVED,
-                "updated_at": datetime.now(timezone.utc),
+                "published_at": published_at,
+                "updated_at": now,
             }
         )
         saved = self._repository.update(updated)
         logger.info(
             "Approved recipe",
             extra={"recipe_id": str(recipe_id), "user_id": user_id},
+        )
+        return saved
+
+    def change_visibility(
+        self,
+        recipe_id: UUID,
+        visibility: RecipeVisibility,
+        *,
+        user_id: str,
+    ) -> RecipeRecord:
+        """Allow only the recipe owner to toggle visibility between public and private."""
+        existing = self._get_owned_recipe(recipe_id, user_id)
+        now = datetime.now(timezone.utc)
+        published_at = existing.published_at
+        if (
+            visibility == RecipeVisibility.PUBLIC
+            and str(existing.status) == RecipeStatus.APPROVED.value
+            and published_at is None
+        ):
+            published_at = now
+
+        updated = existing.model_copy(
+            update={
+                "visibility": visibility.value,
+                "published_at": published_at,
+                "updated_at": now,
+            }
+        )
+        saved = self._repository.update(updated)
+        logger.info(
+            "Updated recipe visibility",
+            extra={
+                "recipe_id": str(recipe_id),
+                "user_id": user_id,
+                "visibility": visibility.value,
+            },
         )
         return saved
 
@@ -239,18 +347,51 @@ class RecipeService:
         language: Optional[str] = None,
         search: Optional[str] = None,
         status: Optional[str] = None,
+        visibility: Optional[str] = None,
     ) -> list[RecipeRecord]:
         return self._repository.list(
             user_id=user_id,
             language=language,
             search=search,
             status=status,
+            visibility=visibility,
         )
 
-    def delete_recipe(self, recipe_id: UUID, *, user_id: str) -> None:
-        self._get_owned_recipe(recipe_id, user_id)
+    def list_public_recipes(
+        self,
+        *,
+        language: Optional[str] = None,
+        search: Optional[str] = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> tuple[list[RecipeRecord], int]:
+        return self._repository.list_public(
+            language=language,
+            search=search,
+            limit=limit,
+            offset=offset,
+        )
+
+    def delete_recipe(
+        self,
+        recipe_id: UUID,
+        *,
+        user_id: str,
+        storage_service: Optional[StorageService] = None,
+    ) -> None:
+        existing = self._get_owned_recipe(recipe_id, user_id)
+
+        if storage_service is not None:
+            if existing.video_s3_key:
+                storage_service.delete_object(existing.video_s3_key)
+            if existing.transcript_s3_key:
+                storage_service.delete_object(existing.transcript_s3_key)
+
+        if self._review_repository is not None:
+            self._review_repository.delete_by_recipe(recipe_id)
+
         self._repository.delete(recipe_id)
         logger.info(
-            "Deleted recipe",
+            "Deleted recipe and associated artifacts",
             extra={"recipe_id": str(recipe_id), "user_id": user_id},
         )

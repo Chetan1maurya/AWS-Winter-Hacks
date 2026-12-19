@@ -27,8 +27,11 @@ class Settings(BaseSettings):
     # Storage / Repository
     repository_backend: Literal["local", "dynamodb"] = "local"
     local_storage_path: str = "./data/recipes.json"
+    local_reviews_storage_path: str = "./data/reviews.json"
     dynamodb_table_name: str = "andaaz_se_recipes"
     dynamodb_user_index_name: str = "user_id-created_at-index"
+    dynamodb_visibility_index_name: str = "visibility-created_at-index"
+    dynamodb_reviews_table_name: str = "andaaz_se_reviews"
 
     # AWS S3 & Transcribe & Bedrock
     aws_region: str = "ap-south-1"
@@ -36,6 +39,7 @@ class Settings(BaseSettings):
     transcribe_output_bucket: str = ""
     bedrock_model_id: str = ""
     s3_presigned_url_expiry_seconds: int = Field(default=900, ge=60, le=3600)
+    s3_playback_url_expiry_seconds: int = Field(default=300, ge=60, le=900)
     multipart_threshold_bytes: int = Field(default=100 * 1024 * 1024, ge=5 * 1024 * 1024)
     multipart_part_size_bytes: int = Field(default=10 * 1024 * 1024, ge=5 * 1024 * 1024)
 

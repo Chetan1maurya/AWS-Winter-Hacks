@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timezone
 from enum import StrEnum
 from typing import Optional
@@ -6,6 +7,8 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 RECIPE_NAME_MAX_LENGTH = 120
+REVIEW_COMMENT_MAX_LENGTH = 1000
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
 
 
 def validate_recipe_name(value: str) -> str:
@@ -22,6 +25,21 @@ def validate_recipe_name(value: str) -> str:
     return trimmed
 
 
+def sanitize_review_comment(value: str) -> str:
+    """Strip HTML tags, control characters, and surrounding whitespace from review comments."""
+    if not isinstance(value, str):
+        raise ValueError("Comment must be a string.")
+    no_html = _HTML_TAG_RE.sub("", value)
+    cleaned = "".join(ch for ch in no_html if ch == "\n" or ord(ch) >= 32).strip()
+    if not cleaned:
+        raise ValueError("Comment must not be empty or whitespace only.")
+    if len(cleaned) > REVIEW_COMMENT_MAX_LENGTH:
+        raise ValueError(
+            f"Comment must not exceed {REVIEW_COMMENT_MAX_LENGTH} characters."
+        )
+    return cleaned
+
+
 class RecipeStatus(StrEnum):
     UPLOADED = "uploaded"
     TRANSCRIBING = "transcribing"
@@ -30,6 +48,11 @@ class RecipeStatus(StrEnum):
     REVIEW = "review"
     APPROVED = "approved"
     FAILED = "failed"
+
+
+class RecipeVisibility(StrEnum):
+    PUBLIC = "public"
+    PRIVATE = "private"
 
 
 class LanguageOption(StrEnum):
@@ -93,6 +116,7 @@ class CreateRecipeRequest(BaseModel):
     recipe_name: str
     cook_name: str = Field(..., min_length=1, max_length=150)
     language: LanguageOption = LanguageOption.AUTOMATIC
+    visibility: RecipeVisibility = RecipeVisibility.PRIVATE
     video_s3_key: str = Field(..., min_length=1, max_length=512)
     transcript_s3_key: Optional[str] = Field(default=None, max_length=512)
 
@@ -115,6 +139,7 @@ class UpdateRecipeRequest(BaseModel):
     cook_name: Optional[str] = Field(default=None, min_length=1, max_length=150)
     language: Optional[LanguageOption] = None
     transcript_s3_key: Optional[str] = Field(default=None, max_length=512)
+    transcript_text: Optional[str] = None
     ingredients: Optional[list[IngredientItem]] = None
     steps: Optional[list[RecipeStep]] = None
     traditional_tips: Optional[list[str]] = None
@@ -139,6 +164,10 @@ class UpdateRecipeRequest(BaseModel):
         return stripped
 
 
+class UpdateVisibilityRequest(BaseModel):
+    visibility: RecipeVisibility
+
+
 class RecipeRecord(BaseModel):
     model_config = ConfigDict(use_enum_values=True)
 
@@ -147,8 +176,10 @@ class RecipeRecord(BaseModel):
     recipe_name: str
     cook_name: str
     language: LanguageOption = LanguageOption.AUTOMATIC
+    visibility: RecipeVisibility = RecipeVisibility.PRIVATE
     video_s3_key: str
     transcript_s3_key: Optional[str] = None
+    transcript_text: Optional[str] = None
     ingredients: list[IngredientItem] = Field(default_factory=list)
     steps: list[RecipeStep] = Field(default_factory=list)
     traditional_tips: list[str] = Field(default_factory=list)
@@ -156,6 +187,9 @@ class RecipeRecord(BaseModel):
     missing_information: list[str] = Field(default_factory=list)
     status: RecipeStatus = RecipeStatus.UPLOADED
     error_message: Optional[str] = None
+    average_rating: float = 0.0
+    review_count: int = 0
+    published_at: Optional[datetime] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -163,6 +197,11 @@ class RecipeRecord(BaseModel):
     @classmethod
     def check_recipe_name(cls, value: str) -> str:
         return validate_recipe_name(value)
+
+
+class RecipeDetailResponse(RecipeRecord):
+    playback_url: Optional[str] = None
+    is_owner: bool = False
 
 
 class RecipeStatusResponse(BaseModel):
@@ -179,6 +218,48 @@ class RecipeStatusResponse(BaseModel):
 class RecipeListResponse(BaseModel):
     recipes: list[RecipeRecord]
     total: int
+    limit: int = 20
+    offset: int = 0
+    next_offset: Optional[int] = None
+
+
+class CreateReviewRequest(BaseModel):
+    rating: int = Field(..., ge=1, le=5)
+    comment: str
+
+    @field_validator("comment")
+    @classmethod
+    def check_comment(cls, value: str) -> str:
+        return sanitize_review_comment(value)
+
+
+class UpdateReviewRequest(BaseModel):
+    rating: Optional[int] = Field(default=None, ge=1, le=5)
+    comment: Optional[str] = None
+
+    @field_validator("comment")
+    @classmethod
+    def check_comment(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        return sanitize_review_comment(value)
+
+
+class ReviewRecord(BaseModel):
+    id: UUID = Field(default_factory=uuid4)
+    recipe_id: UUID
+    user_id: str
+    rating: int = Field(..., ge=1, le=5)
+    comment: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class ReviewListResponse(BaseModel):
+    reviews: list[ReviewRecord]
+    total: int
+    average_rating: float
+    review_count: int
 
 
 class HealthResponse(BaseModel):

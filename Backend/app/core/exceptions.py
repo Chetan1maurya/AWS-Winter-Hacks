@@ -50,6 +50,33 @@ class RecipeNotFoundError(AppError):
         )
 
 
+class ReviewNotFoundError(AppError):
+    def __init__(self, review_id: str) -> None:
+        super().__init__(
+            message=f"Review '{review_id}' was not found.",
+            status_code=status.HTTP_404_NOT_FOUND,
+            code="review_not_found",
+        )
+
+
+class ReviewForbiddenError(AppError):
+    def __init__(self, message: str = "You do not have permission to perform this review action.") -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="review_forbidden",
+        )
+
+
+class DuplicateReviewError(AppError):
+    def __init__(self, recipe_id: str) -> None:
+        super().__init__(
+            message=f"You have already reviewed recipe '{recipe_id}'.",
+            status_code=status.HTTP_409_CONFLICT,
+            code="duplicate_review",
+        )
+
+
 class FileValidationError(AppError):
     def __init__(self, message: str) -> None:
         super().__init__(

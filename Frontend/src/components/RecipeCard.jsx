@@ -1,16 +1,18 @@
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Clock, Globe, User } from 'lucide-react';
+import { ArrowUpRight, Clock, Globe, Lock, Star, User } from 'lucide-react';
 
-export default function RecipeCard({ recipe }) {
+export default function RecipeCard({ recipe, showVisibility = false }) {
   const id = recipe.id || recipe.recipe_id;
   const title = recipe.recipe_name || 'Untitled Family Recipe';
   const cook = recipe.cook_name || 'Family Cook';
   const language = recipe.language || 'Automatic';
+  const visibility = recipe.visibility || 'private';
   const imageUrl = recipe.image_url || '/images/hero-kitchen.jpg';
   const story =
     recipe.story ||
     recipe.description ||
     'Preserved from a home kitchen recording with visual cues and step-by-step timestamps.';
+  const hasRating = Number(recipe.review_count) > 0;
 
   return (
     <Link
@@ -31,6 +33,18 @@ export default function RecipeCard({ recipe }) {
             <Globe className="h-3 w-3 text-[#6B7F66]" />
             {language}
           </span>
+          {showVisibility && (
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold backdrop-blur-xs ${
+                visibility === 'public'
+                  ? 'bg-[#EBF0E8]/95 text-[#4F614B]'
+                  : 'bg-[#2C1B12]/80 text-[#FAF5EC]'
+              }`}
+            >
+              {visibility === 'private' && <Lock className="h-3 w-3" />}
+              {visibility === 'public' ? 'Public' : 'Private'}
+            </span>
+          )}
           {recipe.isDemo && (
             <span className="rounded-full bg-[#2C1B12]/80 px-2.5 py-1 text-[11px] font-medium text-[#FAF5EC] backdrop-blur-xs">
               Demo Sample
@@ -58,11 +72,19 @@ export default function RecipeCard({ recipe }) {
             <User className="h-3.5 w-3.5 text-[#C85328]" />
             {cook}
           </span>
-          {recipe.prep_time && (
-            <span className="inline-flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 text-[#6B7F66]" />
-              {recipe.prep_time}
+          {hasRating ? (
+            <span className="inline-flex items-center gap-1 font-semibold text-[#2C1B12]">
+              <Star className="h-3.5 w-3.5 fill-[#C85328] text-[#C85328]" />
+              {Number(recipe.average_rating).toFixed(1)}
+              <span className="font-normal text-[#8C6F5F]">({recipe.review_count})</span>
             </span>
+          ) : (
+            recipe.prep_time && (
+              <span className="inline-flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 text-[#6B7F66]" />
+                {recipe.prep_time}
+              </span>
+            )
           )}
         </div>
       </div>

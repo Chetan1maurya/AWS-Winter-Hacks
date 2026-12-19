@@ -279,7 +279,7 @@ class StorageService:
     ) -> str:
         """Generate a temporary presigned download URL for a private S3 object."""
         target_bucket = bucket or self._settings.s3_bucket_name
-        ttl = expires_in_seconds or self._settings.s3_presigned_url_expiry_seconds
+        ttl = expires_in_seconds or self._settings.s3_playback_url_expiry_seconds
         client = self._get_client()
         try:
             url = client.generate_presigned_url(
@@ -295,3 +295,14 @@ class StorageService:
         except (ClientError, BotoCoreError) as exc:
             logger.error("Failed to generate S3 download URL", extra={"s3_key": s3_key})
             raise StorageServiceError("Could not generate temporary download URL.") from exc
+
+    def delete_object(self, s3_key: str, *, bucket: Optional[str] = None) -> None:
+        """Delete an object from the private S3 bucket."""
+        target_bucket = bucket or self._settings.s3_bucket_name
+        client = self._get_client()
+        try:
+            client.delete_object(Bucket=target_bucket, Key=s3_key)
+            logger.info("Deleted object from private S3 bucket", extra={"s3_key": s3_key})
+        except (ClientError, BotoCoreError) as exc:
+            logger.error("Failed to delete S3 object", extra={"s3_key": s3_key})
+            raise StorageServiceError("Could not delete recording from storage.") from exc

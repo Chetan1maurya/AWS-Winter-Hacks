@@ -16,7 +16,7 @@ import { getProcessingJobStatus, normalizeApiError } from '../services/api';
 
 const STAGES = [
   {
-    key: 'uploading',
+    key: 'uploaded',
     label: 'Uploading',
     defaultMessage: 'Securing your kitchen recording for processing.',
     Icon: UploadCloud,
@@ -28,31 +28,35 @@ const STAGES = [
     Icon: FileText,
   },
   {
-    key: 'understanding_visuals',
+    key: 'analyzing',
     label: 'Understanding Visuals',
     defaultMessage: 'Noticing textures, spices, and subtle cooking cues.',
     Icon: Eye,
   },
   {
-    key: 'generating_recipe',
+    key: 'generating',
     label: 'Generating Recipe',
     defaultMessage: 'Structuring ingredients, steps, timestamps, and warnings.',
     Icon: Sparkles,
   },
   {
-    key: 'completed',
+    key: 'review',
     label: 'Completed',
-    defaultMessage: 'Your family recipe is ready to review and save.',
+    defaultMessage: 'Your family recipe is ready to review and publish.',
     Icon: CheckCircle2,
   },
 ];
 
 function normalizeStageKey(rawStage) {
-  if (!rawStage) return 'uploading';
+  if (!rawStage) return 'uploaded';
   const normalized = String(rawStage).toLowerCase().replace(/[\s-]+/g, '_');
   if (normalized === 'failed' || normalized === 'error') return 'failed';
+  if (normalized === 'approved' || normalized === 'completed') return 'review';
+  if (normalized === 'uploading') return 'uploaded';
+  if (normalized === 'understanding_visuals') return 'analyzing';
+  if (normalized === 'generating_recipe') return 'generating';
   if (STAGES.some((s) => s.key === normalized)) return normalized;
-  return 'uploading';
+  return 'uploaded';
 }
 
 export default function ProcessingPage() {
@@ -75,14 +79,16 @@ export default function ProcessingPage() {
       setJobData(data);
       setPollError('');
 
-      const stage = normalizeStageKey(data?.stage || data?.status);
+      const stage = normalizeStageKey(data?.status || data?.stage);
       if (stage === 'failed') {
         setIsPolling(false);
-        setPollError(data?.error || data?.message || 'Recipe processing failed on the server.');
+        setPollError(
+          data?.error_message || data?.message || 'Recipe processing failed on the server.'
+        );
         return;
       }
 
-      if (stage === 'completed') {
+      if (stage === 'review') {
         setIsPolling(false);
         if (!hasNotifiedCompleteRef.current) {
           hasNotifiedCompleteRef.current = true;
@@ -92,11 +98,10 @@ export default function ProcessingPage() {
             message: 'We have structured your family recording.',
           });
         }
-        if (data?.recipe_id) {
-          window.setTimeout(() => {
-            navigate(`/recipes/${encodeURIComponent(data.recipe_id)}`, { replace: true });
-          }, 900);
-        }
+        const targetId = data?.recipe_id || jobId;
+        window.setTimeout(() => {
+          navigate(`/recipes/${encodeURIComponent(targetId)}`, { replace: true });
+        }, 900);
       }
     } catch (error) {
       setIsPolling(false);
@@ -116,7 +121,7 @@ export default function ProcessingPage() {
     };
   }, [isPolling, pollStatus]);
 
-  const currentStageKey = normalizeStageKey(jobData?.stage || jobData?.status);
+  const currentStageKey = normalizeStageKey(jobData?.status || jobData?.stage);
   const activeStageIndex = useMemo(() => {
     const idx = STAGES.findIndex((s) => s.key === currentStageKey);
     return idx === -1 ? 0 : idx;
@@ -125,7 +130,7 @@ export default function ProcessingPage() {
   const progressPercent =
     typeof jobData?.progress === 'number'
       ? Math.max(0, Math.min(100, jobData.progress))
-      : currentStageKey === 'completed'
+      : currentStageKey === 'review'
         ? 100
         : Math.round(((activeStageIndex + 0.5) / STAGES.length) * 100);
 
@@ -148,7 +153,7 @@ export default function ProcessingPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <span className="text-xs font-semibold tracking-widest text-[#6B7F66] uppercase">
-            Processing Recording • Job {jobId}
+            Processing Recording • Recipe {jobId}
           </span>
           <h1 className="font-editorial mt-2 text-3xl font-bold text-[#2C1B12] sm:text-4xl">
             {recipeTitle}
@@ -168,7 +173,6 @@ export default function ProcessingPage() {
       </div>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-12">
-        {/* Uploaded Video / Audio Preview */}
         <div className="lg:col-span-6">
           <div className="overflow-hidden rounded-3xl border border-[#E6D9C5] bg-[#FFFDF9] p-3 shadow-warm">
             {mediaUrl ? (
@@ -203,7 +207,6 @@ export default function ProcessingPage() {
           </div>
         </div>
 
-        {/* Real-time Backend Stages */}
         <div className="lg:col-span-6">
           <div className="rounded-3xl border border-[#E6D9C5] bg-[#FFFDF9] p-6 shadow-warm sm:p-8">
             <div className="flex items-center justify-between text-xs font-semibold text-[#2C1B12]">
@@ -227,12 +230,9 @@ export default function ProcessingPage() {
               {STAGES.map((stage, idx) => {
                 const Icon = stage.Icon;
                 const isDone =
-                  currentStageKey === 'completed' ||
-                  (!pollError && idx < activeStageIndex);
+                  currentStageKey === 'review' || (!pollError && idx < activeStageIndex);
                 const isActive =
-                  !pollError &&
-                  currentStageKey !== 'completed' &&
-                  idx === activeStageIndex;
+                  !pollError && currentStageKey !== 'review' && idx === activeStageIndex;
 
                 return (
                   <li
@@ -312,10 +312,10 @@ export default function ProcessingPage() {
               </div>
             )}
 
-            {currentStageKey === 'completed' && jobData?.recipe_id && (
+            {currentStageKey === 'review' && (
               <div className="mt-6 flex justify-end">
                 <Link
-                  to={`/recipes/${encodeURIComponent(jobData.recipe_id)}`}
+                  to={`/recipes/${encodeURIComponent(jobData?.recipe_id || jobId)}`}
                   className="inline-flex items-center gap-2 rounded-full bg-[#6B7F66] px-6 py-3 text-sm font-semibold text-[#FAF5EC] transition-colors hover:bg-[#4F614B]"
                 >
                   Open Structured Recipe

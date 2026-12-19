@@ -7,11 +7,12 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from app.core.auth import AuthenticatedUser, verify_access_token
 from app.core.config import Settings, get_settings
 from app.core.exceptions import AuthenticationError
-from app.repositories.base import RecipeRepository
-from app.repositories.dynamodb import DynamoDBRecipeRepository
-from app.repositories.local import LocalRecipeRepository
+from app.repositories.base import RecipeRepository, ReviewRepository
+from app.repositories.dynamodb import DynamoDBRecipeRepository, DynamoDBReviewRepository
+from app.repositories.local import LocalRecipeRepository, LocalReviewRepository
 from app.services.bedrock import BedrockService
 from app.services.recipe_service import RecipeService
+from app.services.review_service import ReviewService
 from app.services.storage import StorageService
 from app.services.transcribe import TranscribeService
 
@@ -25,14 +26,31 @@ def _build_repository(
     table_name: str,
     region: str,
     user_index_name: str,
+    visibility_index_name: str,
 ) -> RecipeRepository:
     if backend == "dynamodb":
         return DynamoDBRecipeRepository(
             table_name=table_name,
             region_name=region,
             user_index_name=user_index_name,
+            visibility_index_name=visibility_index_name,
         )
     return LocalRecipeRepository(storage_path=local_path)
+
+
+@lru_cache
+def _build_review_repository(
+    backend: str,
+    local_reviews_path: str,
+    reviews_table_name: str,
+    region: str,
+) -> ReviewRepository:
+    if backend == "dynamodb":
+        return DynamoDBReviewRepository(
+            table_name=reviews_table_name,
+            region_name=region,
+        )
+    return LocalReviewRepository(storage_path=local_reviews_path)
 
 
 def get_recipe_repository(settings: Settings = Depends(get_settings)) -> RecipeRepository:
@@ -42,13 +60,31 @@ def get_recipe_repository(settings: Settings = Depends(get_settings)) -> RecipeR
         settings.dynamodb_table_name,
         settings.aws_region,
         settings.dynamodb_user_index_name,
+        settings.dynamodb_visibility_index_name,
+    )
+
+
+def get_review_repository(settings: Settings = Depends(get_settings)) -> ReviewRepository:
+    return _build_review_repository(
+        settings.repository_backend,
+        settings.local_reviews_storage_path,
+        settings.dynamodb_reviews_table_name,
+        settings.aws_region,
     )
 
 
 def get_recipe_service(
     repository: RecipeRepository = Depends(get_recipe_repository),
+    review_repository: ReviewRepository = Depends(get_review_repository),
 ) -> RecipeService:
-    return RecipeService(repository=repository)
+    return RecipeService(repository=repository, review_repository=review_repository)
+
+
+def get_review_service(
+    repository: RecipeRepository = Depends(get_recipe_repository),
+    review_repository: ReviewRepository = Depends(get_review_repository),
+) -> ReviewService:
+    return ReviewService(recipe_repository=repository, review_repository=review_repository)
 
 
 def get_storage_service(settings: Settings = Depends(get_settings)) -> StorageService:

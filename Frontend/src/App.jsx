@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import Footer from './components/Footer';
 import Navbar from './components/Navbar';
 import { ToastProvider } from './components/ToastContext';
+import ExplorePage from './pages/ExplorePage';
 import HomePage from './pages/HomePage';
 import LibraryPage from './pages/LibraryPage';
 import ProcessingPage from './pages/ProcessingPage';
@@ -17,6 +18,7 @@ export default function App() {
           <main className="flex-1">
             <Routes>
               <Route path="/" element={<HomePage />} />
+              <Route path="/explore" element={<ExplorePage />} />
               <Route path="/upload" element={<UploadPage />} />
               <Route path="/processing/:jobId" element={<ProcessingPage />} />
               <Route path="/recipes/:recipeId" element={<RecipePage />} />

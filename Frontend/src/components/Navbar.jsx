@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { BookOpen, Flame, Home, Menu, PlusCircle, X } from 'lucide-react';
+import { BookOpen, Compass, Flame, Home, Menu, PlusCircle, X } from 'lucide-react';
 
 function BrandMark() {
   return (
@@ -40,10 +40,14 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop Navigation */}
-        <nav aria-label="Main navigation" className="hidden items-center gap-2 md:flex">
+        <nav aria-label="Main navigation" className="hidden items-center gap-1.5 md:flex">
           <NavLink to="/" end className={navLinkClass}>
             <Home className="h-4 w-4" />
             Home
+          </NavLink>
+          <NavLink to="/explore" className={navLinkClass}>
+            <Compass className="h-4 w-4" />
+            Explore
           </NavLink>
           <NavLink to="/library" className={navLinkClass}>
             <BookOpen className="h-4 w-4" />
@@ -91,6 +95,14 @@ export default function Navbar() {
             >
               <Home className="h-4 w-4" />
               Home
+            </NavLink>
+            <NavLink
+              to="/explore"
+              onClick={() => setMobileOpen(false)}
+              className={navLinkClass}
+            >
+              <Compass className="h-4 w-4" />
+              Explore
             </NavLink>
             <NavLink
               to="/library"

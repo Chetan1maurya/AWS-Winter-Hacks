@@ -58,8 +58,8 @@ def test_enforces_ownership_on_read_status_update_approve_and_delete(client, rep
     created = _create_recipe(client, owner_headers, user_id="owner-1").json()
     recipe_id = created["recipe_id"]
 
-    # Attacker cannot read, check status, update, approve, or delete
-    assert client.get(f"/api/recipes/{recipe_id}", headers=other_headers).status_code == 403
+    # Attacker cannot read private recipe (404 to hide existence) and gets 403 on mutations
+    assert client.get(f"/api/recipes/{recipe_id}", headers=other_headers).status_code == 404
     assert client.get(f"/api/recipes/{recipe_id}/status", headers=other_headers).status_code == 403
     assert (
         client.put(

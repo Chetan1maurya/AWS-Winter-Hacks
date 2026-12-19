@@ -6,6 +6,7 @@ import {
   FileAudio,
   FileVideo,
   Globe,
+  Lock,
   UploadCloud,
   User,
   UtensilsCrossed,
@@ -61,6 +62,7 @@ export default function UploadPage() {
   const [recipeName, setRecipeName] = useState('');
   const [cookName, setCookName] = useState('');
   const [language, setLanguage] = useState('Automatic');
+  const [visibility, setVisibility] = useState('private');
 
   const [validationError, setValidationError] = useState('');
   const [submitError, setSubmitError] = useState('');
@@ -155,12 +157,14 @@ export default function UploadPage() {
           recipeName,
           cookName,
           language,
+          visibility,
         },
         (percent) => setUploadProgress(percent)
       );
 
-      if (!data?.job_id) {
-        throw new Error('Server did not return a processing job ID.');
+      const createdId = data?.recipe_id || data?.job_id;
+      if (!createdId) {
+        throw new Error('Server did not return a recipe ID.');
       }
 
       const localPreviewUrl = URL.createObjectURL(selectedFile);
@@ -171,13 +175,14 @@ export default function UploadPage() {
         message: 'Your recipe is now being transcribed and structured.',
       });
 
-      navigate(`/processing/${encodeURIComponent(data.job_id)}`, {
+      navigate(`/processing/${encodeURIComponent(createdId)}`, {
         state: {
           videoPreviewUrl: localPreviewUrl,
           isAudio: isAudioFile,
           recipeName: recipeName.trim(),
           cookName: cookName.trim(),
           language,
+          visibility,
         },
       });
     } catch (error) {
@@ -383,6 +388,56 @@ export default function UploadPage() {
                 </button>
               );
             })}
+          </div>
+        </div>
+
+        {/* Recipe Visibility Selector */}
+        <div>
+          <label className="flex items-center gap-2 text-sm font-semibold text-[#2C1B12]">
+            <Lock className="h-4 w-4 text-[#C85328]" />
+            Recipe Visibility
+          </label>
+          <p className="mt-1 text-xs text-[#8C6F5F]">
+            You can change visibility at any time from My Recipes or the recipe page.
+          </p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              disabled={isUploading}
+              onClick={() => setVisibility('private')}
+              className={`flex flex-col items-start rounded-2xl border p-4 text-left transition-all ${
+                visibility === 'private'
+                  ? 'border-[#C85328] bg-[#FBECE5]/65 shadow-xs'
+                  : 'border-[#E6D9C5] bg-[#FAF5EC]/50 hover:border-[#C85328]/40 hover:bg-[#FAF5EC]'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#2C1B12]">
+                <Lock className="h-3.5 w-3.5 text-[#C85328]" />
+                Private (Default)
+              </span>
+              <span className="mt-1 text-xs text-[#5E4335]">
+                Only you can access this recipe and its original recording.
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isUploading}
+              onClick={() => setVisibility('public')}
+              className={`flex flex-col items-start rounded-2xl border p-4 text-left transition-all ${
+                visibility === 'public'
+                  ? 'border-[#6B7F66] bg-[#EBF0E8]/75 shadow-xs'
+                  : 'border-[#E6D9C5] bg-[#FAF5EC]/50 hover:border-[#6B7F66]/45 hover:bg-[#FAF5EC]'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#2C1B12]">
+                <Globe className="h-3.5 w-3.5 text-[#6B7F66]" />
+                Public
+              </span>
+              <span className="mt-1 text-xs text-[#5E4335]">
+                Once approved, other users can discover, watch, and review this recipe.
+              </span>
+            </button>
           </div>
         </div>
 
