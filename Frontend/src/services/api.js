@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getFreshIdToken } from './firebase';
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, '') || 'http://localhost:8000';
@@ -37,13 +38,19 @@ export const apiClient = axios.create({
   },
 });
 
-apiClient.interceptors.request.use((config) => {
-  const token = getAuthToken();
+apiClient.interceptors.request.use(async (config) => {
+  const freshToken = await getFreshIdToken().catch(() => '');
+  const token = freshToken || getAuthToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
+
+export async function getCurrentUserProfile() {
+  const response = await apiClient.get('/api/auth/me');
+  return response.data;
+}
 
 /**
  * Extracts a human-readable error message from an Axios error.
