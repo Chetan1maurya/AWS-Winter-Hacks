@@ -199,7 +199,7 @@ export default function UploadPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+    <div className="mx-auto max-w-3xl px-3 py-10 sm:px-5 lg:py-14">
       <div className="text-center">
         <span className="text-xs font-semibold tracking-widest text-[#C85328] uppercase">
           Create Recipe

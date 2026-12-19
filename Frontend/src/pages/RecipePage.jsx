@@ -453,7 +453,7 @@ export default function RecipePage() {
   const myExistingReview = reviewsData.reviews.find((r) => r.user_id === currentUserId);
 
   return (
-    <article className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+    <article className="mx-auto max-w-[1200px] px-3 py-8 sm:px-5 lg:py-12">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <Link
           to={isOwner ? '/library' : '/explore'}
@@ -582,8 +582,8 @@ export default function RecipePage() {
       {/* Recipe Header Card */}
       <header className="mt-6 overflow-hidden rounded-[2rem] border border-[#E6D9C5] bg-[#FFFDF9] shadow-warm">
         <div className="grid lg:grid-cols-12">
-          <div className="p-7 sm:p-10 lg:col-span-7">
-            <div className="flex flex-wrap items-center gap-2.5">
+          <div className="p-6 text-center sm:p-10 lg:col-span-7 lg:text-left">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 lg:justify-start">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EBF0E8] px-3.5 py-1 text-xs font-semibold text-[#4F614B]">
                 <Globe className="h-3.5 w-3.5" />
                 {activeData.language}

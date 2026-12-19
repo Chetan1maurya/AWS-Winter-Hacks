@@ -135,8 +135,8 @@ export default function LibraryPage() {
   }, [demoMode, recipes, languageFilter, search]);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-      <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+    <div className="mx-auto max-w-[1360px] px-3 py-10 sm:px-5 lg:py-14">
+      <div className="flex flex-col items-center justify-between gap-6 text-center md:flex-row md:items-end md:text-left">
         <div>
           <span className="text-xs font-semibold tracking-widest text-[#6B7F66] uppercase">
             Family Cookbook

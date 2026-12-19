@@ -40,25 +40,25 @@ export default function HomePage() {
     <div className="pb-20">
       {/* Hero Section */}
       <section className="relative overflow-hidden border-b border-[#E6D9C5]/80 bg-[#FAF5EC]">
-        <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-12 lg:gap-10 lg:px-8 lg:py-24">
-          <div className="lg:col-span-6">
+        <div className="mx-auto grid max-w-[1360px] items-center gap-10 px-3 py-12 sm:px-5 sm:py-16 lg:grid-cols-12 lg:gap-10 lg:py-20">
+          <div className="text-center lg:col-span-6 lg:text-left">
             <span className="inline-flex items-center gap-2 rounded-full border border-[#E6D9C5] bg-[#FFFDF9] px-4 py-1.5 text-xs font-semibold tracking-wider text-[#5E4335] uppercase shadow-xs">
               <Sparkles className="h-3.5 w-3.5 text-[#C85328]" />
               Andaaz Se • Heirloom Recipe Preservation
             </span>
 
-            <h1 className="font-editorial mt-6 text-5xl font-bold leading-[1.05] tracking-tight text-[#2C1B12] sm:text-6xl lg:text-[4.25rem]">
+            <h1 className="font-editorial mt-6 text-4xl font-bold leading-[1.06] tracking-tight text-[#2C1B12] sm:text-6xl lg:text-[4.25rem]">
               Every recipe has a story.
             </h1>
 
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-[#5E4335] sm:text-lg">
+            <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-[#5E4335] sm:text-lg lg:mx-0">
               Family recipes rarely live in measuring cups—they live in a pinch of
               turmeric, the sound of cumin crackling in ghee, and the quiet intuition of
               the cooks we love. Upload a home cooking video or audio note, and
               Andaaz Se turns it into a structured recipe you can keep forever.
             </p>
 
-            <div className="mt-9 flex flex-col gap-3.5 sm:flex-row sm:items-center">
+            <div className="mt-8 flex flex-col justify-center gap-3.5 sm:flex-row sm:items-center lg:justify-start">
               <Link
                 to="/upload"
                 className="inline-flex items-center justify-center gap-2.5 rounded-full bg-[#C85328] px-7 py-4 text-sm font-semibold text-[#FAF5EC] shadow-warm transition-all hover:-translate-y-0.5 hover:bg-[#AD421B] hover:shadow-warm-lg"
@@ -75,7 +75,7 @@ export default function HomePage() {
               </Link>
             </div>
 
-            <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-[#E6D9C5] pt-6 text-xs font-medium text-[#8C6F5F]">
+            <div className="mt-9 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 border-t border-[#E6D9C5] pt-6 text-xs font-medium text-[#8C6F5F] lg:justify-start">
               <span className="inline-flex items-center gap-2">
                 <Mic className="h-4 w-4 text-[#6B7F66]" />
                 Hindi, English &amp; Bilingual Audio
@@ -97,7 +97,7 @@ export default function HomePage() {
                 />
               </div>
 
-              <div className="mt-4 rounded-2xl border border-[#E6D9C5] bg-[#FFFDF9]/95 p-4 shadow-warm sm:absolute sm:-bottom-6 sm:left-6 sm:mt-0 sm:max-w-xs sm:backdrop-blur-sm">
+              <div className="mx-auto mt-4 max-w-sm rounded-2xl border border-[#E6D9C5] bg-[#FFFDF9]/95 p-4 text-center shadow-warm sm:text-left lg:absolute lg:-bottom-6 lg:left-6 lg:mx-0 lg:mt-0 lg:max-w-xs lg:backdrop-blur-sm">
                 <p className="text-[11px] font-semibold tracking-wider text-[#6B7F66] uppercase">
                   Visual Cue • 03:48
                 </p>
@@ -111,8 +111,8 @@ export default function HomePage() {
       </section>
 
       {/* Featured Family Recipes */}
-      <section className="mx-auto max-w-6xl px-4 pt-20 sm:px-6 lg:px-8">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <section className="mx-auto max-w-[1360px] px-3 pt-16 sm:px-5 sm:pt-20">
+        <div className="flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:items-end sm:text-left">
           <div>
             <span className="text-xs font-semibold tracking-widest text-[#6B7F66] uppercase">
               Sample Heirloom Archive
@@ -120,7 +120,7 @@ export default function HomePage() {
             <h2 className="font-editorial mt-2 text-3xl font-bold text-[#2C1B12] sm:text-4xl">
               Featured Family Recipes
             </h2>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#5E4335]">
+            <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-[#5E4335] sm:mx-0">
               Explore how Andaaz Se captures ingredients, visual cues, and kitchen
               wisdom from real family cooking sessions.
             </p>
@@ -142,9 +142,9 @@ export default function HomePage() {
       </section>
 
       {/* How It Works */}
-      <section className="mx-auto max-w-6xl px-4 pt-24 sm:px-6 lg:px-8">
-        <div className="rounded-[2.25rem] border border-[#E6D9C5] bg-[#FFFDF9] p-8 shadow-warm sm:p-12 lg:p-14">
-          <div className="max-w-2xl">
+      <section className="mx-auto max-w-[1360px] px-3 pt-20 sm:px-5 sm:pt-24">
+        <div className="rounded-[2.25rem] border border-[#E6D9C5] bg-[#FFFDF9] p-6 shadow-warm sm:p-10 lg:p-12">
+          <div className="mx-auto max-w-2xl text-center sm:mx-0 sm:text-left">
             <span className="text-xs font-semibold tracking-widest text-[#C85328] uppercase">
               How Andaaz Se Works
             </span>
@@ -153,13 +153,13 @@ export default function HomePage() {
             </h2>
           </div>
 
-          <div className="mt-10 grid gap-8 md:grid-cols-3">
+          <div className="mt-10 grid gap-6 md:grid-cols-3">
             {HOW_IT_WORKS_STEPS.map(({ step, title, description, Icon }) => (
               <div
                 key={step}
-                className="flex flex-col rounded-2xl border border-[#E6D9C5]/80 bg-[#FAF5EC]/70 p-6"
+                className="flex flex-col items-center rounded-2xl border border-[#E6D9C5]/80 bg-[#FAF5EC]/70 p-6 text-center sm:items-start sm:text-left"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex w-full items-center justify-between">
                   <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FBECE5] text-[#C85328]">
                     <Icon className="h-5 w-5" />
                   </span>
@@ -177,7 +177,7 @@ export default function HomePage() {
             ))}
           </div>
 
-          <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-[#E6D9C5] pt-8 sm:flex-row sm:items-center">
+          <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-[#E6D9C5] pt-8 text-center sm:flex-row sm:text-left">
             <p className="text-sm text-[#5E4335]">
               Have a cooking clip saved on your phone? Start preserving it in minutes.
             </p>

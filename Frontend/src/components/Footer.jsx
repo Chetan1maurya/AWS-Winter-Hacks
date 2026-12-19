@@ -4,9 +4,9 @@ import { Flame } from 'lucide-react';
 export default function Footer() {
   return (
     <footer className="border-t border-[#E6D9C5] bg-[#F3EAD8]/55">
-      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
+      <div className="mx-auto flex max-w-[1360px] flex-col items-center gap-8 px-3 py-10 text-center sm:px-5 md:flex-row md:items-center md:justify-between md:text-left">
         <div className="max-w-md">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center justify-center gap-2.5 md:justify-start">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#C85328] text-[#FAF5EC]">
               <Flame className="h-4 w-4" />
             </span>

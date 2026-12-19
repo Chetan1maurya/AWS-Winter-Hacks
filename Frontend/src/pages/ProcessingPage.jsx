@@ -149,8 +149,8 @@ export default function ProcessingPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="mx-auto max-w-[1200px] px-3 py-10 sm:px-5 lg:py-14">
+      <div className="flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left">
         <div>
           <span className="text-xs font-semibold tracking-widest text-[#6B7F66] uppercase">
             Processing Recording • Recipe {jobId}
