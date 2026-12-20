@@ -113,12 +113,44 @@ class TranscribeServiceError(AppError):
         )
 
 
-class BedrockServiceError(AppError):
+class AIConfigurationError(AppError):
+    def __init__(self, message: str) -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            code="ai_configuration_error",
+        )
+
+
+class AIProviderError(AppError):
+    def __init__(
+        self,
+        message: str,
+        status_code: int = status.HTTP_502_BAD_GATEWAY,
+        code: str = "ai_provider_error",
+    ) -> None:
+        super().__init__(
+            message=message,
+            status_code=status_code,
+            code=code,
+        )
+
+
+class BedrockServiceError(AIProviderError):
     def __init__(self, message: str, status_code: int = status.HTTP_502_BAD_GATEWAY) -> None:
         super().__init__(
             message=message,
             status_code=status_code,
             code="bedrock_error",
+        )
+
+
+class VideoProcessingError(AppError):
+    def __init__(self, message: str) -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            code="video_processing_error",
         )
 
 

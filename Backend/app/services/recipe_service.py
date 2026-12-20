@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 from uuid import UUID, uuid4
 
 from app.core.exceptions import (
@@ -275,6 +275,53 @@ class RecipeService:
         logger.info(
             "Updated recipe details",
             extra={"recipe_id": str(recipe_id), "user_id": user_id},
+        )
+        return saved
+
+    def save_generated_recipe(
+        self,
+        recipe_id: UUID,
+        *,
+        generated: Any,
+        transcript_s3_key: Optional[str],
+        transcript_text: str,
+    ) -> RecipeRecord:
+        """
+        Persist AI-generated structured recipe fields and transition status to 'review',
+        preserving ownership (user_id) and visibility.
+        """
+        existing = self._repository.get(recipe_id)
+        if not existing:
+            raise RecipeNotFoundError(str(recipe_id))
+
+        current = RecipeStatus(existing.status)
+        if RecipeStatus.REVIEW not in ALLOWED_TRANSITIONS.get(current, set()):
+            raise InvalidStatusTransitionError(current.value, RecipeStatus.REVIEW.value)
+
+        now = datetime.now(timezone.utc)
+        updates: dict[str, Any] = {
+            "transcript_s3_key": transcript_s3_key,
+            "transcript_text": transcript_text,
+            "description": generated.description,
+            "prep_time": generated.prep_time,
+            "cook_time": generated.cook_time,
+            "ingredients": generated.ingredients,
+            "steps": generated.steps,
+            "visual_cues": generated.visual_cues,
+            "traditional_tips": generated.traditional_tips,
+            "missing_information": generated.missing_information,
+            "status": RecipeStatus.REVIEW,
+            "error_message": None,
+            "updated_at": now,
+        }
+        if generated.recipe_name and generated.recipe_name.strip():
+            updates["recipe_name"] = generated.recipe_name.strip()
+
+        updated_record = existing.model_copy(update=updates)
+        saved = self._repository.update(updated_record)
+        logger.info(
+            "Saved AI-generated recipe and transitioned to review",
+            extra={"recipe_id": str(recipe_id)},
         )
         return saved
 

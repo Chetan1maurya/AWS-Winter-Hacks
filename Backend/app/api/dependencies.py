@@ -4,6 +4,8 @@ from typing import Optional
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app.ai.base import AIProvider
+from app.ai.factory import create_ai_provider
 from app.core.auth import AuthenticatedUser
 from app.core.config import Settings, get_settings
 from app.core.exceptions import AuthenticationError
@@ -16,6 +18,7 @@ from app.services.recipe_service import RecipeService
 from app.services.review_service import ReviewService
 from app.services.storage import StorageService
 from app.services.transcribe import TranscribeService
+from app.services.video_processing import VideoProcessingService
 from app.services.whisper_transcribe import WhisperTranscribeService
 _bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -98,6 +101,25 @@ def get_transcribe_service(settings: Settings = Depends(get_settings)) -> Transc
 
 def get_bedrock_service(settings: Settings = Depends(get_settings)) -> BedrockService:
     return BedrockService(settings=settings)
+
+
+def get_ai_provider(settings: Settings = Depends(get_settings)) -> AIProvider:
+    """Return the configured AIProvider ('gemini' or 'bedrock') via factory."""
+    return create_ai_provider(settings)
+
+
+def get_video_processing_service(
+    recipe_service: RecipeService = Depends(get_recipe_service),
+    storage_service: StorageService = Depends(get_storage_service),
+    transcribe_service: TranscribeService = Depends(get_transcribe_service),
+    ai_provider: AIProvider = Depends(get_ai_provider),
+) -> VideoProcessingService:
+    return VideoProcessingService(
+        recipe_service=recipe_service,
+        storage_service=storage_service,
+        transcribe_service=transcribe_service,
+        ai_provider=ai_provider,
+    )
 
 
 def get_current_user(

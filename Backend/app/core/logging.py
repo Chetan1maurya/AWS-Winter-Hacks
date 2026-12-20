@@ -19,10 +19,12 @@ recipe_id_ctx: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar(
 
 # Keys whose values must never appear in logs
 _SENSITIVE_KEYS = {
+    "api_key",
     "authorization",
     "aws_access_key_id",
     "aws_secret_access_key",
     "aws_session_token",
+    "gemini_api_key",
     "secret",
     "token",
     "password",

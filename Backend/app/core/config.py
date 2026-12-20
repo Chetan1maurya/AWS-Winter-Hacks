@@ -33,8 +33,13 @@ class Settings(BaseSettings):
     dynamodb_visibility_index_name: str = "visibility-created_at-index"
     dynamodb_reviews_table_name: str = "andaaz_se_reviews"
 
+    # AI Provider ("gemini" or "bedrock")
+    ai_provider: str = "gemini"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
+
     # AWS S3 & Transcribe & Bedrock
-    aws_region: str = "ap-south-1"
+    aws_region: str = "ap-south-2"
     s3_bucket_name: str = "andaaz-se-recordings"
     transcribe_output_bucket: str = ""
     bedrock_model_id: str = ""

@@ -306,3 +306,21 @@ class StorageService:
         except (ClientError, BotoCoreError) as exc:
             logger.error("Failed to delete S3 object", extra={"s3_key": s3_key})
             raise StorageServiceError("Could not delete recording from storage.") from exc
+
+    def download_file(
+        self,
+        s3_key: str,
+        destination_path: str,
+        *,
+        bucket: Optional[str] = None,
+    ) -> str:
+        """Download a private S3 object to a local file path."""
+        target_bucket = bucket or self._settings.s3_bucket_name
+        client = self._get_client()
+        try:
+            client.download_file(target_bucket, s3_key, destination_path)
+            logger.info("Downloaded S3 object to local temp file", extra={"s3_key": s3_key})
+            return destination_path
+        except (ClientError, BotoCoreError) as exc:
+            logger.error("Failed to download S3 object", extra={"s3_key": s3_key})
+            raise StorageServiceError("Could not download recording from storage.") from exc

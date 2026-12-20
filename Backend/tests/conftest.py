@@ -16,6 +16,7 @@ from app.api.dependencies import (  # noqa: E402
     get_recipe_repository,
     get_review_repository,
     get_storage_service,
+    get_video_processing_service,
 )
 from app.core import firebase_auth as fb_auth_module  # noqa: E402
 from app.core.config import Settings, get_settings  # noqa: E402
@@ -117,6 +118,7 @@ class FakeS3Client:
 @pytest.fixture()
 def test_settings(tmp_path: Path) -> Settings:
     return Settings(
+        _env_file=None,
         app_env="test",
         firebase_project_id="andaaz-se-test",
         repository_backend="local",
@@ -185,5 +187,11 @@ def client(
         settings=test_settings,
         s3_client=fake_s3,
     )
+
+    class _NoOpVideoProcessor:
+        def process_recipe(self, _recipe_id):
+            return None
+
+    app.dependency_overrides[get_video_processing_service] = lambda: _NoOpVideoProcessor()
     with TestClient(app) as test_client:
         yield test_client

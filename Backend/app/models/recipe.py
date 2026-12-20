@@ -137,6 +137,9 @@ class CreateRecipeRequest(BaseModel):
 class UpdateRecipeRequest(BaseModel):
     recipe_name: Optional[str] = None
     cook_name: Optional[str] = Field(default=None, min_length=1, max_length=150)
+    description: Optional[str] = Field(default=None, max_length=1000)
+    prep_time: Optional[str] = Field(default=None, max_length=100)
+    cook_time: Optional[str] = Field(default=None, max_length=100)
     language: Optional[LanguageOption] = None
     transcript_s3_key: Optional[str] = Field(default=None, max_length=512)
     transcript_text: Optional[str] = None
@@ -175,6 +178,9 @@ class RecipeRecord(BaseModel):
     user_id: str
     recipe_name: str
     cook_name: str
+    description: str = ""
+    prep_time: str = ""
+    cook_time: str = ""
     language: LanguageOption = LanguageOption.AUTOMATIC
     visibility: RecipeVisibility = RecipeVisibility.PRIVATE
     video_s3_key: str

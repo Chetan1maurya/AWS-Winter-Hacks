@@ -1,13 +1,14 @@
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response, status
 
 from app.api.dependencies import (
     get_current_user,
     get_recipe_service,
     get_review_service,
     get_storage_service,
+    get_video_processing_service,
 )
 from app.core.auth import AuthenticatedUser
 from app.core.config import Settings, get_settings
@@ -29,6 +30,7 @@ from app.models.recipe import (
 from app.services.recipe_service import RecipeService
 from app.services.review_service import ReviewService
 from app.services.storage import StorageService
+from app.services.video_processing import VideoProcessingService
 
 router = APIRouter(prefix="/api/recipes", tags=["Recipes"])
 
@@ -54,13 +56,17 @@ def create_upload_url(
 )
 def create_recipe(
     payload: CreateRecipeRequest,
+    background_tasks: BackgroundTasks,
     current_user: AuthenticatedUser = Depends(get_current_user),
     recipe_service: RecipeService = Depends(get_recipe_service),
     storage_service: StorageService = Depends(get_storage_service),
+    video_processor: VideoProcessingService = Depends(get_video_processing_service),
 ) -> RecipeRecord:
-    """Verify the uploaded object in S3 and create a recipe job owned by the authenticated user."""
+    """Verify the uploaded object in S3, create a recipe job, and queue background AI processing."""
     storage_service.verify_uploaded_object(payload.video_s3_key)
-    return recipe_service.create_recipe_job(payload, user_id=current_user.user_id)
+    created = recipe_service.create_recipe_job(payload, user_id=current_user.user_id)
+    background_tasks.add_task(video_processor.process_recipe, created.recipe_id)
+    return created
 
 
 @router.get(
