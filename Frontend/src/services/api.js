@@ -70,6 +70,10 @@ export function normalizeApiError(error) {
     return `Server returned an error (${error.response.status}).`;
   }
   if (error?.request) {
+    const requestUrl = String(error?.config?.url || '');
+    if (requestUrl.startsWith('http') && !requestUrl.startsWith(API_BASE_URL)) {
+      return 'Direct upload to S3 storage failed. Please verify your S3 bucket CORS configuration allows PUT requests from this origin.';
+    }
     return `Unable to reach the Andaaz Se server at ${API_BASE_URL}. Please ensure the backend is running.`;
   }
   return error?.message || 'An unexpected error occurred.';

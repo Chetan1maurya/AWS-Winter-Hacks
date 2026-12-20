@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
+from decimal import Decimal
 from typing import Any, Optional
 from uuid import UUID
 
@@ -14,6 +16,11 @@ from app.models.recipe import RecipeRecord, RecipeStatus, RecipeVisibility, Revi
 from app.repositories.base import RecipeRepository, ReviewRepository
 
 logger = get_logger(__name__)
+
+
+def _to_dynamodb_item(model: Any) -> dict[str, Any]:
+    """Serialize a Pydantic model for DynamoDB, converting floats to Decimal."""
+    return json.loads(model.model_dump_json(), parse_float=Decimal)
 
 
 class DynamoDBRecipeRepository(RecipeRepository):
@@ -38,7 +45,7 @@ class DynamoDBRecipeRepository(RecipeRepository):
             self._table = resource.Table(table_name)
 
     def create(self, recipe: RecipeRecord) -> RecipeRecord:
-        item = recipe.model_dump(mode="json")
+        item = _to_dynamodb_item(recipe)
         try:
             self._table.put_item(
                 Item=item,
@@ -73,7 +80,7 @@ class DynamoDBRecipeRepository(RecipeRepository):
             raise DatabaseServiceError("Could not retrieve recipe from DynamoDB.") from exc
 
     def update(self, recipe: RecipeRecord) -> RecipeRecord:
-        item = recipe.model_dump(mode="json")
+        item = _to_dynamodb_item(recipe)
         try:
             self._table.put_item(Item=item)
             logger.info(
@@ -298,7 +305,7 @@ class DynamoDBReviewRepository(ReviewRepository):
         return f"UNIQUE#{recipe_id}#{user_id}"
 
     def create(self, review: ReviewRecord) -> ReviewRecord:
-        item = review.model_dump(mode="json")
+        item = _to_dynamodb_item(review)
         unique_id = self._unique_key(review.recipe_id, review.user_id)
         try:
             # Conditional uniqueness guard item + review item
@@ -348,7 +355,7 @@ class DynamoDBReviewRepository(ReviewRepository):
 
     def update(self, review: ReviewRecord) -> ReviewRecord:
         try:
-            self._table.put_item(Item=review.model_dump(mode="json"))
+            self._table.put_item(Item=_to_dynamodb_item(review))
             return review
         except (ClientError, BotoCoreError) as exc:
             raise DatabaseServiceError("Could not update review in DynamoDB.") from exc

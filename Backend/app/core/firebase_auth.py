@@ -88,8 +88,13 @@ def verify_firebase_id_token(
     except firebase_auth.InvalidIdTokenError as exc:
         raise AuthenticationError("Invalid Firebase authentication token.") from exc
     except Exception as exc:
-        logger.warning("Firebase token verification failed")
-        raise AuthenticationError("Unable to verify Firebase authentication token.") from exc
+        logger.warning(
+            "Firebase token verification failed",
+            extra={"error_type": type(exc).__name__, "error": str(exc)},
+        )
+        raise AuthenticationError(
+            f"Unable to verify Firebase authentication token ({type(exc).__name__})."
+        ) from exc
 
     uid = decoded.get("uid") or decoded.get("sub")
     if not isinstance(uid, str) or not uid.strip():

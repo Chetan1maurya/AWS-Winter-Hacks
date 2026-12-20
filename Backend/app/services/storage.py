@@ -56,7 +56,11 @@ class StorageService:
             self._s3_client = boto3.client(
                 "s3",
                 region_name=self._settings.aws_region,
-                config=Config(signature_version="s3v4"),
+                endpoint_url=f"https://s3.{self._settings.aws_region}.amazonaws.com",
+                config=Config(
+                    signature_version="s3v4",
+                    s3={"addressing_style": "virtual"},
+                ),
             )
         return self._s3_client
 
