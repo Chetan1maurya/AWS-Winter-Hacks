@@ -16,7 +16,7 @@ from app.services.recipe_service import RecipeService
 from app.services.review_service import ReviewService
 from app.services.storage import StorageService
 from app.services.transcribe import TranscribeService
-
+from app.services.whisper_transcribe import WhisperTranscribeService
 _bearer_scheme = HTTPBearer(auto_error=False)
 
 
@@ -91,10 +91,10 @@ def get_review_service(
 def get_storage_service(settings: Settings = Depends(get_settings)) -> StorageService:
     return StorageService(settings=settings)
 
-
 def get_transcribe_service(settings: Settings = Depends(get_settings)) -> TranscribeService:
+    if settings.transcribe_backend == "whisper":
+        return WhisperTranscribeService(settings=settings)
     return TranscribeService(settings=settings)
-
 
 def get_bedrock_service(settings: Settings = Depends(get_settings)) -> BedrockService:
     return BedrockService(settings=settings)

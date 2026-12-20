@@ -43,6 +43,12 @@ class Settings(BaseSettings):
     multipart_threshold_bytes: int = Field(default=100 * 1024 * 1024, ge=5 * 1024 * 1024)
     multipart_part_size_bytes: int = Field(default=10 * 1024 * 1024, ge=5 * 1024 * 1024)
 
+    # Transcription backend (whisper = local faster-whisper on EC2, aws = Amazon Transcribe fallback)
+    transcribe_backend: Literal["whisper", "aws"] = "whisper"
+    whisper_model_size: str = "base"
+    whisper_device: str = "cpu"
+    whisper_compute_type: str = "int8"
+
     # CloudWatch Logging
     enable_cloudwatch_logging: bool = False
     cloudwatch_log_group: str = "/andaaz-se/backend"

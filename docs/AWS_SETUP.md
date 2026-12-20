@@ -140,11 +140,65 @@ Copy `Backend/.env.example` to `Backend/.env` and set:
 | `MAX_UPLOAD_SIZE_MB` | Maximum upload size in MB | `500` |
 | `FIREBASE_PROJECT_ID` | Firebase project ID for Google Sign-In verification | `your-firebase-project-id` |
 | `FIREBASE_CREDENTIALS_PATH` | Path to Firebase service account JSON | `./serviceAccountKey.json` |
+| `TRANSCRIBE_BACKEND` | `whisper` (local EC2) or `aws` (Amazon Transcribe) | `whisper` |
+| `WHISPER_MODEL_SIZE` | `faster-whisper` model size | `base` |
+| `WHISPER_DEVICE` | Inference device (`cpu` or `cuda`) | `cpu` |
+| `WHISPER_COMPUTE_TYPE` | Quantization/precision (`int8`, `float16`, `float32`) | `int8` |
 | `ENABLE_CLOUDWATCH_LOGGING` | Ship JSON logs to CloudWatch | `false` / `true` |
 
 ---
 
-## 4. Running Tests
+## 4. EC2 Ubuntu Deployment Guide (Local `faster-whisper`)
+
+1. **Activate your existing Python virtual environment & install dependencies**
+   ```bash
+   cd ~/AWS-Winter-Hack
+   source venv/bin/activate
+   pip install -r requirements.txt
+   ```
+
+2. **Configure `Backend/.env`**
+   ```bash
+   cp Backend/.env.example Backend/.env
+   # Edit Backend/.env with your S3_BUCKET_NAME, TRANSCRIBE_OUTPUT_BUCKET,
+   # AWS_REGION, DYNAMODB_*, BEDROCK_MODEL_ID, FIREBASE_*, and:
+   # TRANSCRIBE_BACKEND=whisper
+   # WHISPER_MODEL_SIZE=base
+   # WHISPER_DEVICE=cpu
+   # WHISPER_COMPUTE_TYPE=int8
+   ```
+   *(Ensure your EC2 instance has an attached IAM Role with `s3:GetObject`, `s3:PutObject`, `s3:HeadObject`, DynamoDB, and Bedrock permissions—no static AWS keys needed in `.env`.)*
+
+3. **Verify FFmpeg and `faster-whisper`**
+   ```bash
+   ffmpeg -version
+   python -c "from faster_whisper import WhisperModel; m = WhisperModel('base', device='cpu', compute_type='int8'); print('faster-whisper ready')"
+   ```
+
+4. **Start FastAPI with Uvicorn**
+   ```bash
+   cd Backend
+   uvicorn app.main:app --host 0.0.0.0 --port 8000
+   ```
+
+5. **Test the Health Endpoint**
+   ```bash
+   curl -s http://localhost:8000/health
+   ```
+
+6. **Test the Video/Audio Transcription Workflow**
+   - Sign in on the Frontend via Google to obtain a Firebase ID token, or run a quick S3 + `WhisperTranscribeService` smoke check inside `Backend/`:
+     ```bash
+     python -c "from app.api.dependencies import get_transcribe_service; from app.core.config import get_settings; print(type(get_transcribe_service(get_settings())).__name__)"
+     ```
+     *(Should print `WhisperTranscribeService`.)*
+
+7. **Monitor Application Logs**
+   - Structured JSON logs stream to `stdout` (or `journalctl -u <service> -f` if running under `systemd`), and to CloudWatch Logs (`/andaaz-se/backend`) when `ENABLE_CLOUDWATCH_LOGGING=true`.
+
+---
+
+## 5. Running Tests
 
 ### Isolated Unit Tests (Mocked AWS Clients)
 ```bash
